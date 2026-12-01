@@ -1,0 +1,284 @@
+import * as ImagePicker from 'expo-image-picker';
+import * as Location from 'expo-location';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import {
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+
+import { useAuth } from '@/lib/auth';
+import { Bi, line, lines, T, tagPair, useLang } from '@/lib/i18n';
+import { captionProblem } from '@/lib/moderation';
+import { reversePlace } from '@/lib/geocode';
+import { savePhoto } from '@/lib/photos';
+import { normaliseState } from '@/lib/states';
+import { ask } from '@/lib/dialog';
+import { theme, useStore } from '@/lib/store';
+import { PRAYERS, TAGS } from '@/lib/types';
+import type { PrayerName, Tag } from '@/lib/types';
+
+function defaultPrayer(): PrayerName {
+  const now = new Date();
+  const h = now.getHours();
+  if (now.getDay() === 5 && h >= 12 && h < 15) return 'Jumaat';
+  if (h < 10) return 'Subuh';
+  if (h < 16) return 'Zohor';
+  if (h < 19) return 'Asar';
+  if (h < 20) return 'Maghrib';
+  return 'Isyak';
+}
+
+export default function CheckInScreen() {
+  useLang(); // redraw placeholders and alerts when the language changes
+  const { id, name, lat, lon } = useLocalSearchParams<{
+    id: string;
+    name: string;
+    lat: string;
+    lon: string;
+  }>();
+  const { addVisit } = useStore();
+  const { session, profile } = useAuth();
+  const signedIn = Boolean(session && profile);
+  const [share, setShare] = useState(true);
+
+  const [prayer, setPrayer] = useState<PrayerName>(defaultPrayer());
+  const [tags, setTags] = useState<Tag[]>([]);
+  const [note, setNote] = useState('');
+  const [photoUri, setPhotoUri] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const toggleTag = (t: Tag) =>
+    setTags((prev) => (prev.includes(t) ? prev.filter((x) => x !== t) : [...prev, t]));
+
+  // A photo is the proof for claiming the stamp: the masjid, its dome, a sign,
+  // the mimbar, anything that shows this masjid. It also goes on the user's wall.
+  const [photoSize, setPhotoSize] = useState<{ w: number; h: number } | null>(null);
+  const pickAsset = (a: ImagePicker.ImagePickerAsset) => {
+    setPhotoUri(a.uri);
+    setPhotoSize(a.width && a.height ? { w: a.width, h: a.height } : null);
+  };
+
+  const takePhoto = async () => {
+    const perm = await ImagePicker.requestCameraPermissionsAsync();
+    if (!perm.granted) {
+      ask(line(T.cameraOff), lines(T.cameraOffMsg));
+      return;
+    }
+    // No forced crop: Explore shows photos at their natural shape.
+    const result = await ImagePicker.launchCameraAsync({ quality: 0.6 });
+    if (!result.canceled) pickAsset(result.assets[0]);
+  };
+
+  const pickPhoto = async () => {
+    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.6 });
+    if (!result.canceled) pickAsset(result.assets[0]);
+  };
+
+  const save = async () => {
+    if (!photoUri) return;
+    const problem = share && signedIn ? captionProblem(note) : null;
+    if (problem) {
+      ask(line(T.editCaption), lines(problem));
+      return;
+    }
+    setSaving(true);
+    let savedUri: string;
+    try {
+      savedUri = await savePhoto(photoUri);
+    } catch {
+      setSaving(false);
+      ask(line(T.photoSaveFail), lines(T.photoSaveFailMsg));
+      return;
+    }
+    let state: string | null = null;
+    let country: string | null = null;
+    let countryCode: string | null = null;
+    try {
+      const place = await reversePlace(Number(lat), Number(lon));
+      countryCode = place.countryCode;
+      country = place.country;
+      // Malaysian states get one spelling; elsewhere keep the region as given.
+      state = countryCode === 'MY' ? normaliseState(place.region) : place.region;
+    } catch {
+      // Offline or geocoder unavailable: save without the state.
+    }
+    const visit = await addVisit({
+      masjidId: id,
+      masjidName: name,
+      state,
+      country,
+      countryCode,
+      prayer,
+      photoUri: savedUri,
+      photoW: photoSize?.w,
+      photoH: photoSize?.h,
+      note: note.trim(),
+      tags,
+      // Uploaded in the background by CloudSync, and retried if offline.
+      share: share && signedIn,
+    });
+    setSaving(false);
+    // Show the stamp they just earned.
+    router.replace({ pathname: '/stamp/[id]', params: { id: visit.id } });
+  };
+
+  return (
+    <ScrollView style={styles.container} contentContainerStyle={{ padding: 20, paddingBottom: 48 }}>
+      <Text style={styles.title}>{name}</Text>
+
+      <Bi t={T.photoToClaim} style={styles.label} />
+      <Bi t={T.photoHelp} style={styles.help} />
+      {photoUri ? (
+        <View>
+          <Image source={{ uri: photoUri }} style={styles.photo} />
+          <View style={styles.photoRow}>
+            <Pressable style={styles.photoBtn} onPress={takePhoto}>
+              <Bi t={T.retake} center style={styles.photoBtnText} />
+            </Pressable>
+            <Pressable style={styles.photoBtn} onPress={pickPhoto}>
+              <Bi t={T.chooseAnother} center style={styles.photoBtnText} />
+            </Pressable>
+          </View>
+        </View>
+      ) : (
+        <View style={styles.photoRow}>
+          <Pressable style={[styles.photoEmpty, { flex: 2 }]} onPress={takePhoto}>
+            <Text style={styles.photoEmptyIcon}>📷</Text>
+            <Bi t={T.takePhoto} center style={styles.photoEmptyText} />
+          </Pressable>
+          <Pressable style={[styles.photoEmpty, { flex: 1 }]} onPress={pickPhoto}>
+            <Text style={styles.photoEmptyIcon}>🖼️</Text>
+            <Bi t={T.gallery} center style={styles.photoEmptyText} />
+          </Pressable>
+        </View>
+      )}
+
+      <Bi t={T.prayer} style={styles.label} />
+      <View style={styles.chips}>
+        {PRAYERS.map((p) => (
+          <Pressable
+            key={p}
+            onPress={() => setPrayer(p)}
+            style={[styles.chip, prayer === p && styles.chipOn]}
+          >
+            <Text style={[styles.chipText, prayer === p && styles.chipTextOn]}>{p}</Text>
+          </Pressable>
+        ))}
+      </View>
+
+      <Bi t={T.whatLike} style={styles.label} />
+      <View style={styles.chips}>
+        {TAGS.map((t) => (
+          <Pressable
+            key={t}
+            onPress={() => toggleTag(t)}
+            style={[styles.chip, tags.includes(t) && styles.chipOn]}
+          >
+            <Bi t={tagPair(t)} style={[styles.chipText, tags.includes(t) && styles.chipTextOn]} msStyle={{ fontSize: 11 }} />
+          </Pressable>
+        ))}
+      </View>
+
+      <Bi t={T.caption} style={styles.label} />
+      <TextInput
+        style={styles.input}
+        placeholder={line(T.captionPh)}
+        placeholderTextColor={theme.muted}
+        value={note}
+        onChangeText={setNote}
+        multiline
+        maxLength={300}
+      />
+
+      {signedIn ? (
+        <View style={styles.shareRow}>
+          <View style={{ flex: 1 }}>
+            <Bi t={T.shareTitle} style={styles.shareTitle} />
+            <Bi t={T.shareSub} style={styles.shareSub} containerStyle={{ marginTop: 4 }} />
+          </View>
+          <Switch value={share} onValueChange={setShare} trackColor={{ true: theme.green }} />
+        </View>
+      ) : (
+        <Pressable style={styles.shareRow} onPress={() => router.push('/login')}>
+          <Bi t={T.wallOnly} style={[styles.shareSub, { flex: 1 }]} containerStyle={{ flex: 1 }} />
+          <Text style={{ color: theme.green, fontWeight: '800' }}>›</Text>
+        </Pressable>
+      )}
+
+      <Pressable
+        style={[styles.save, (saving || !photoUri) && { opacity: 0.45 }]}
+        onPress={save}
+        disabled={saving || !photoUri}
+      >
+        <Bi
+          center
+          style={styles.saveText}
+          t={saving ? T.saving : !photoUri ? T.photoFirst : share && signedIn ? T.claimShare : T.claimWall}
+        />
+      </Pressable>
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: theme.bg },
+  title: { fontSize: 22, fontWeight: '800', color: theme.text },
+  label: { marginTop: 22, marginBottom: 8, fontWeight: '700', color: theme.text },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: {
+    borderWidth: 1,
+    borderColor: theme.border,
+    backgroundColor: theme.card,
+    borderRadius: 20,
+    paddingVertical: 7,
+    paddingHorizontal: 12,
+  },
+  chipOn: { backgroundColor: theme.green, borderColor: theme.green },
+  chipText: { color: theme.text },
+  chipTextOn: { color: 'white', fontWeight: '600' },
+  shareRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 20, backgroundColor: theme.card, borderRadius: 14, padding: 14, borderWidth: 1, borderColor: theme.border },
+  shareTitle: { fontWeight: '800', color: theme.text },
+  shareSub: { color: theme.muted, fontSize: 13, marginTop: 2, lineHeight: 18 },
+  help: { color: theme.muted, marginBottom: 10, lineHeight: 20 },
+  photo: { width: '100%', aspectRatio: 1, borderRadius: 14 }, // preview stays square; the saved photo keeps its shape
+  photoRow: { flexDirection: 'row', gap: 8, marginTop: 8 },
+  photoBtn: { flex: 1, backgroundColor: theme.greenLight, borderRadius: 12, paddingVertical: 10, alignItems: 'center' },
+  photoBtnText: { color: theme.green, fontWeight: '700' },
+  photoEmptyIcon: { fontSize: 28 },
+  photoEmptyText: { color: theme.green, fontWeight: '700', marginTop: 4 },
+  photoEmpty: {
+    height: 140,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: theme.green,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: theme.greenLight,
+  },
+  input: {
+    minHeight: 80,
+    backgroundColor: theme.card,
+    borderWidth: 1,
+    borderColor: theme.border,
+    borderRadius: 12,
+    padding: 12,
+    color: theme.text,
+    textAlignVertical: 'top',
+  },
+  save: {
+    marginTop: 28,
+    backgroundColor: theme.green,
+    borderRadius: 14,
+    paddingVertical: 16,
+    alignItems: 'center',
+  },
+  saveText: { color: 'white', fontSize: 17, fontWeight: '800' },
+});

@@ -1,0 +1,59 @@
+{
+  "expo": {
+    "name": "Jejak Masjid",
+    "slug": "jejak-masjid",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.yourname.jejakmasjid"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#0F6B4F",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "package": "com.yourname.jejakmasjid"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "output": "single",
+      "bundler": "metro",
+      "name": "Jejak Masjid",
+      "shortName": "Jejak Masjid",
+      "themeColor": "#0F6B4F",
+      "backgroundColor": "#FAF8F3"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Jejak Masjid uses your location to show masjids near you and the next prayer time."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Take a photo of the masjid for your passport.",
+          "photosPermission": "Choose a photo of the masjid for your passport."
+        }
+      ]
+    ],
+    "scheme": "jejakmasjid",
+    "experiments": {
+      "typedRoutes": true,
+      "baseUrl": "/jejak-masjid"
+    },
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#FAF8F3"
+    }
+  }
+}

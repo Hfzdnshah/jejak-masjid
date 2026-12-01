@@ -1,0 +1,101 @@
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useRef } from 'react';
+import { AccessibilityInfo, Animated, Easing, Image, Pressable, StyleSheet, View } from 'react-native';
+
+import { Stamp } from '@/components/Stamp';
+import { Bi, fmt, T } from '@/lib/i18n';
+import { SLOTS, stampDesign } from '@/lib/stampDesign';
+import { theme, useStore } from '@/lib/store';
+
+// Shown right after a check-in: the masjid's own stamp lands on the page.
+export default function StampReveal() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { visits } = useStore();
+  const visit = visits.find((v) => v.id === id);
+
+  const scale = useRef(new Animated.Value(1.8)).current;
+  const opacity = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    AccessibilityInfo.isReduceMotionEnabled().then((reduce) => {
+      if (reduce) {
+        scale.setValue(1);
+        opacity.setValue(1);
+        return;
+      }
+      // A quick "thunk", like a rubber stamp pressed onto paper.
+      Animated.parallel([
+        Animated.timing(opacity, { toValue: 1, duration: 160, useNativeDriver: true }),
+        Animated.sequence([
+          Animated.timing(scale, { toValue: 0.92, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
+          Animated.spring(scale, { toValue: 1, friction: 4, tension: 120, useNativeDriver: true }),
+        ]),
+      ]).start();
+    });
+  }, [scale, opacity]);
+
+  if (!visit) {
+    router.back();
+    return null;
+  }
+
+  // First visit to this masjid, or a new special edition of its stamp?
+  const earlier = visits.filter((v) => v.masjidId === visit.masjidId && v.id !== visit.id);
+  const isNew = earlier.length === 0;
+  const design = stampDesign(visit.masjidId, visit.prayer, visit.createdAt);
+  const edition = design.edition;
+  const slotName = SLOTS[design.slot].name;
+  const newEdition = !!edition && !earlier.some((v) => v.prayer === visit.prayer);
+  const date = new Date(visit.createdAt).toLocaleDateString('en-MY', { day: 'numeric', month: 'short', year: 'numeric' });
+
+  return (
+    <View style={styles.container}>
+      <Bi t={isNew ? T.newStamp : T.stampAgain} center style={styles.title} />
+      <Bi t={[visit.masjidName, visit.masjidName]} center style={styles.sub} />
+      <Bi t={fmt(T.visitNth, { n: earlier.length + 1 })} center style={styles.nth} />
+
+      <Animated.View style={[styles.stamp, { opacity, transform: [{ scale }] }]}>
+        <Stamp masjidId={visit.masjidId} name={visit.masjidName} prayer={visit.prayer} date={date} at={visit.createdAt} size={250} />
+      </Animated.View>
+
+      {newEdition && edition ? (
+        <Bi t={[`${T.newEdition[0]}: ${edition[0]}`, `${T.newEdition[1]}: ${edition[1]}`]} center style={styles.edition} />
+      ) : (
+        <Bi t={[fmt(T.slotStamp, { s: slotName[0] })[0], fmt(T.slotStamp, { s: slotName[1].toLowerCase() })[1]]} center style={[styles.edition, { color: design.ink === '#E2C15A' ? '#14213D' : design.ink }]} />
+      )}
+      {isNew && <Bi t={T.stampUnique} center style={[styles.note, { marginTop: 6 }]} />}
+
+      {visit.photoUri && (
+        <View style={styles.photoRow}>
+          <Image source={{ uri: visit.photoUri }} style={styles.photo} />
+          <Bi t={T.photoOnWall} style={styles.note} containerStyle={{ flex: 1 }} />
+        </View>
+      )}
+
+      <View style={styles.buttons}>
+        <Pressable style={[styles.button, styles.soft]} onPress={() => router.replace('/passport')}>
+          <Bi t={T.viewPassport} center style={[styles.buttonText, { color: theme.green }]} />
+        </Pressable>
+        <Pressable style={styles.button} onPress={() => router.back()}>
+          <Bi t={T.done} center style={styles.buttonText} />
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: theme.bg, alignItems: 'center', justifyContent: 'center', padding: 24 },
+  title: { fontSize: 28, fontWeight: '800', color: theme.text },
+  sub: { color: theme.muted, marginTop: 4, fontSize: 15 },
+  stamp: { marginVertical: 28 },
+  nth: { color: theme.green, fontWeight: '700', marginTop: 6 },
+  edition: { color: theme.gold, fontWeight: '800', fontSize: 15 },
+  note: { color: theme.muted, fontSize: 14, lineHeight: 20 },
+  photoRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 20, alignSelf: 'stretch', backgroundColor: theme.card, borderRadius: 14, padding: 10, borderWidth: 1, borderColor: theme.border },
+  photo: { width: 52, height: 52, borderRadius: 10 },
+  buttons: { flexDirection: 'row', gap: 10, marginTop: 24, alignSelf: 'stretch' },
+  button: { flex: 1, backgroundColor: theme.green, borderRadius: 14, paddingVertical: 14, alignItems: 'center' },
+  soft: { backgroundColor: theme.greenLight },
+  buttonText: { color: 'white', fontWeight: '800' },
+});
