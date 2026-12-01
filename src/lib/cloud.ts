@@ -22,7 +22,9 @@ export type Post = {
 };
 
 const POST_FIELDS =
-  'id, user_id, masjid_id, masjid_name, state, country, country_code, prayer, caption, photo_path, photo_w, photo_h, created_at, profiles(username, display_name), reactions(count)';
+  'id, user_id, masjid_id, masjid_name, state, country, country_code, prayer, caption, photo_path, photo_w, photo_h, created_at, profiles!checkins_user_id_fkey(username, display_name), reactions(count)';
+// profiles is named by its link: reactions also connects posts and profiles, so a plain
+// profiles(...) is ambiguous and Supabase answers 300 Multiple Choices.
 const PAGE = 30;
 
 export function photoUrl(path: string): string {
