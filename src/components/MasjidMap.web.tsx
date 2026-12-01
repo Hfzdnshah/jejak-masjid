@@ -61,5 +61,6 @@ export function MasjidMap({ initialCenter, user, masjids, isVisited, onSelect, o
     }
   }, [masjids, isVisited]);
 
-  return <div ref={box} style={{ position: 'absolute', inset: 0 }} />;
+  // isolation keeps Leaflet's own layers (z-index 400+) underneath the app's banner and buttons.
+  return <div ref={box} style={{ position: 'absolute', inset: 0, zIndex: 0, isolation: 'isolate' }} />;
 }

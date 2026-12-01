@@ -2,7 +2,12 @@ import type { Masjid } from './types';
 
 // Free masjid data from OpenStreetMap via the Overpass API.
 // No API key and no per-request fees. Results are cached by the store.
-const OVERPASS_URL = 'https://overpass-api.de/api/interpreter';
+// Public Overpass servers, tried in order: the main one is often busy (502/504).
+const OVERPASS_URLS = [
+  'https://overpass-api.de/api/interpreter',
+  'https://overpass.kumi.systems/api/interpreter',
+  'https://overpass.private.coffee/api/interpreter',
+];
 
 type OverpassElement = {
   type: 'node' | 'way' | 'relation';
@@ -27,14 +32,26 @@ export async function fetchNearbyMasjids(
     out center 150;
   `;
 
-  const res = await fetch(OVERPASS_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: `data=${encodeURIComponent(query)}`,
-  });
-  if (!res.ok) throw new Error(`Could not load masjids (${res.status})`);
-
-  const json = (await res.json()) as { elements: OverpassElement[] };
+  let json: { elements: OverpassElement[] } | null = null;
+  let lastError = 'Could not load masjids';
+  for (const url of OVERPASS_URLS) {
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: `data=${encodeURIComponent(query)}`,
+      });
+      if (!res.ok) {
+        lastError = `Could not load masjids (${res.status})`;
+        continue;
+      }
+      json = (await res.json()) as { elements: OverpassElement[] };
+      break;
+    } catch {
+      lastError = 'Could not load masjids (no connection)';
+    }
+  }
+  if (!json) throw new Error(lastError);
 
   return json.elements
     .map((el): Masjid | null => {
