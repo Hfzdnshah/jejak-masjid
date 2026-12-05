@@ -1,7 +1,7 @@
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Image,
   Pressable,
@@ -14,7 +14,8 @@ import {
 } from 'react-native';
 
 import { useAuth } from '@/lib/auth';
-import { Bi, line, lines, T, tagPair, useLang } from '@/lib/i18n';
+import { formatDistance, haversine } from '@/lib/geo';
+import { Bi, fmt, line, lines, T, tagPair, useLang } from '@/lib/i18n';
 import { captionProblem } from '@/lib/moderation';
 import { reversePlace } from '@/lib/geocode';
 import { savePhoto } from '@/lib/photos';
@@ -43,10 +44,38 @@ export default function CheckInScreen() {
     lat: string;
     lon: string;
   }>();
-  const { addVisit } = useStore();
+  const { addVisit, location } = useStore();
   const { session, profile } = useAuth();
   const signedIn = Boolean(session && profile);
   const [share, setShare] = useState(true);
+
+  // Proximity gate: you must be at the masjid (within 150 m) to claim its stamp.
+  const CLAIM_RADIUS_M = 150;
+  const [here, setHere] = useState<{ latitude: number; longitude: number } | null>(location);
+  const [override, setOverride] = useState(false); // testing: bypass the gate
+  const taps = useRef(0);
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+        if (alive) setHere({ latitude: pos.coords.latitude, longitude: pos.coords.longitude });
+      } catch {
+        // Keep the store's last known location, or none.
+      }
+    })();
+    return () => { alive = false; };
+  }, []);
+
+  const target = { latitude: Number(lat), longitude: Number(lon) };
+  const hasTarget = Number.isFinite(target.latitude) && Number.isFinite(target.longitude);
+  const distance = here && hasTarget ? haversine(here, target) : null;
+  const tooFar = distance != null && distance > CLAIM_RADIUS_M && !override;
+  // Three taps on the distance warning turns the gate off, for testing from your desk.
+  const nudgeOverride = () => {
+    taps.current += 1;
+    if (taps.current >= 3) { setOverride(true); taps.current = 0; }
+  };
 
   const [prayer, setPrayer] = useState<PrayerName>(defaultPrayer());
   const [tags, setTags] = useState<Tag[]>([]);
@@ -82,7 +111,7 @@ export default function CheckInScreen() {
   };
 
   const save = async () => {
-    if (!photoUri) return;
+    if (!photoUri || tooFar) return;
     const problem = share && signedIn ? captionProblem(note) : null;
     if (problem) {
       ask(line(T.editCaption), lines(problem));
@@ -132,6 +161,27 @@ export default function CheckInScreen() {
   return (
     <ScrollView style={styles.container} contentContainerStyle={{ padding: 20, paddingBottom: 48 }}>
       <Text style={styles.title}>{name}</Text>
+
+      {hasTarget && (
+        override ? (
+          <View style={styles.proxOk}>
+            <Bi t={T.testingOn} style={styles.proxOkText} />
+          </View>
+        ) : here == null ? (
+          <View style={styles.proxWait}>
+            <Bi t={T.checkingLocation} style={styles.proxWaitText} />
+          </View>
+        ) : tooFar ? (
+          <Pressable style={styles.proxFar} onPress={nudgeOverride}>
+            <Bi t={fmt(T.tooFar, { d: formatDistance(distance!) })} style={styles.proxFarText} />
+            <Bi t={T.getWithin} style={styles.proxFarSub} containerStyle={{ marginTop: 2 }} />
+          </Pressable>
+        ) : (
+          <View style={styles.proxOk}>
+            <Bi t={T.hereClaim} style={styles.proxOkText} />
+          </View>
+        )
+      )}
 
       <Bi t={T.photoToClaim} style={styles.label} />
       <Bi t={T.photoHelp} style={styles.help} />
@@ -213,14 +263,14 @@ export default function CheckInScreen() {
       )}
 
       <Pressable
-        style={[styles.save, (saving || !photoUri) && { opacity: 0.45 }]}
+        style={[styles.save, (saving || !photoUri || tooFar) && { opacity: 0.45 }]}
         onPress={save}
-        disabled={saving || !photoUri}
+        disabled={saving || !photoUri || tooFar}
       >
         <Bi
           center
           style={styles.saveText}
-          t={saving ? T.saving : !photoUri ? T.photoFirst : share && signedIn ? T.claimShare : T.claimWall}
+          t={saving ? T.saving : tooFar ? T.tooFarBtn : !photoUri ? T.photoFirst : share && signedIn ? T.claimShare : T.claimWall}
         />
       </Pressable>
     </ScrollView>
@@ -230,6 +280,13 @@ export default function CheckInScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: theme.bg },
   title: { fontSize: 22, fontWeight: '800', color: theme.text },
+  proxFar: { marginTop: 14, backgroundColor: '#FBEEE6', borderRadius: 12, padding: 12, borderWidth: 1, borderColor: '#E7B58F' },
+  proxFarText: { color: '#A3461B', fontWeight: '800' },
+  proxFarSub: { color: '#A3461B', fontSize: 13, lineHeight: 18 },
+  proxOk: { marginTop: 14, backgroundColor: theme.greenLight, borderRadius: 12, padding: 12, borderWidth: 1, borderColor: theme.green },
+  proxOkText: { color: theme.green, fontWeight: '800' },
+  proxWait: { marginTop: 14, backgroundColor: theme.card, borderRadius: 12, padding: 12, borderWidth: 1, borderColor: theme.border },
+  proxWaitText: { color: theme.muted, fontWeight: '600' },
   label: { marginTop: 22, marginBottom: 8, fontWeight: '700', color: theme.text },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: {

@@ -168,3 +168,36 @@ export async function reportPost(postId: string, reason: string) {
   // 23505 = already reported by this user: treat as done.
   if (error && error.code !== '23505') throw error;
 }
+
+// ---------- Game layer: friendly leaderboards ----------
+export type LeaderboardMetric = 'masjids' | 'streak' | 'countries';
+export type LeaderRow = {
+  username: string;
+  display_name: string | null;
+  xp: number;
+  level: number;
+  masjid_count: number;
+  longest_streak: number;
+  countries_count: number;
+};
+
+/** Public, read-only ranking. Returns names + tallies only (see schema.sql). */
+export async function fetchLeaderboard(metric: LeaderboardMetric): Promise<LeaderRow[]> {
+  const { data, error } = await supabase.rpc('leaderboard', { metric });
+  if (error) throw error;
+  return (data ?? []) as LeaderRow[];
+}
+
+export type MyStats = {
+  xp: number;
+  level: number;
+  masjid_count: number;
+  longest_streak: number;
+  countries_count: number;
+};
+
+/** Push the user's own tallies to their profile, for the leaderboard. */
+export async function updateMyStats(userId: string, s: MyStats) {
+  const { error } = await supabase.from('profiles').update(s).eq('id', userId);
+  if (error) throw error;
+}

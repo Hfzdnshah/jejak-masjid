@@ -1,8 +1,10 @@
 import { useEffect, useRef } from 'react';
 
 import { useAuth } from './auth';
-import { publishVisit } from './cloud';
+import { publishVisit, updateMyStats } from './cloud';
 import { useStore } from './store';
+import { statsFromVisits } from './xp';
+import { streaksFromVisits } from './streaks';
 
 /**
  * Uploads shared check-ins that are not on the server yet. Runs whenever check-ins
@@ -30,6 +32,27 @@ export function CloudSync() {
       }
     });
   }, [visits, session, profile, masjids, updateVisit]);
+
+  // Keep the profile's game tallies (XP, level, counts, longest streak) in sync,
+  // so the leaderboard reflects this user. Only sends when the numbers change.
+  const lastStats = useRef('');
+  useEffect(() => {
+    if (!session || !profile) return;
+    const g = statsFromVisits(visits);
+    const s = {
+      xp: g.xp,
+      level: g.level,
+      masjid_count: g.masjidCount,
+      longest_streak: streaksFromVisits(visits).longest,
+      countries_count: g.countriesCount,
+    };
+    const key = JSON.stringify(s);
+    if (key === lastStats.current) return;
+    lastStats.current = key;
+    updateMyStats(session.user.id, s).catch(() => {
+      lastStats.current = ''; // failed (offline): retry next change
+    });
+  }, [visits, session, profile]);
 
   return null;
 }

@@ -13,13 +13,16 @@ import {
 } from 'react-native';
 import { MasjidMap } from '@/components/MasjidMap';
 import type { LatLng } from '@/components/MasjidMap';
+import { NearbyRadar } from '@/components/NearbyRadar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Bi, line, T, tagPair, useLang } from '@/lib/i18n';
+import { Bi, fmt, line, T, tagPair, useLang } from '@/lib/i18n';
 import type { Pair } from '@/lib/i18n';
 import { distanceKm } from '@/lib/masjids';
 import { formatTime, getNextPrayer, getTodayTimes } from '@/lib/prayer';
 import { theme, useStore } from '@/lib/store';
+import { statsFromVisits } from '@/lib/xp';
+import { streaksFromVisits } from '@/lib/streaks';
 import type { Masjid } from '@/lib/types';
 
 type Filter = 'all' | 'new' | 'masjid' | 'surau';
@@ -40,8 +43,10 @@ const KL_REGION = {
 export default function MapScreen() {
   useLang(); // redraw placeholders and alerts when the language changes
   const insets = useSafeAreaInsets();
-  const { location, countryCode, masjids, loadingMasjids, error, refreshMasjids, isVisited, tagsFor } =
+  const { location, countryCode, masjids, visits, loadingMasjids, error, refreshMasjids, isVisited, tagsFor } =
     useStore();
+  const stats = useMemo(() => statsFromVisits(visits), [visits]);
+  const streaks = useMemo(() => streaksFromVisits(visits), [visits]);
   const [selected, setSelected] = useState<Masjid | null>(null);
   const [region, setRegion] = useState<LatLng>(KL_REGION);
   const [now, setNow] = useState(new Date());
@@ -125,6 +130,21 @@ export default function MapScreen() {
           )}
         </Pressable>
 
+        {visits.length > 0 && (
+          <View style={[styles.row, { justifyContent: 'flex-start', gap: 8, marginTop: 8 }]}>
+            <View style={styles.gamePill}>
+              <Bi t={fmt(T.levelN, { n: stats.level })} style={styles.gamePillText} />
+              <Text style={styles.gamePillDot}>·</Text>
+              <Bi t={stats.rank.name} style={styles.gamePillSub} />
+            </View>
+            {streaks.daily > 0 && (
+              <View style={styles.gamePill}>
+                <Bi t={fmt(T.streakDays, { n: streaks.daily })} style={styles.gamePillText} />
+              </View>
+            )}
+          </View>
+        )}
+
         <View style={[styles.row, { gap: 8, marginTop: 8 }]}>
           <TextInput
             style={styles.search}
@@ -157,6 +177,14 @@ export default function MapScreen() {
             )}
           </Pressable>
         </ScrollView>
+
+        <NearbyRadar
+          user={location}
+          masjids={masjids}
+          isVisited={isVisited}
+          onPick={(m) => setSelected(m)}
+          style={{ marginTop: 2 }}
+        />
       </View>
 
       {!selected && !error && (
@@ -244,6 +272,14 @@ const styles = StyleSheet.create({
     shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 4, elevation: 2 },
   filterOn: { backgroundColor: theme.green },
   filterText: { color: theme.text, fontSize: 13, fontWeight: '600' },
+  gamePill: {
+    flexDirection: 'row', alignItems: 'center', gap: 6,
+    backgroundColor: theme.gold, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 6,
+    shadowColor: '#000', shadowOpacity: 0.1, shadowRadius: 4, elevation: 2,
+  },
+  gamePillText: { color: 'white', fontWeight: '800', fontSize: 13 },
+  gamePillDot: { color: 'rgba(255,255,255,0.7)', fontWeight: '800' },
+  gamePillSub: { color: 'white', fontWeight: '600', fontSize: 13 },
   card: {
     position: 'absolute',
     left: 16,

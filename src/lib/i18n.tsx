@@ -334,6 +334,43 @@ export const T = {
   wrongCode: ['Wrong or expired code. Request a new one.', 'Kod salah atau sudah tamat tempoh. Minta kod baru.'],
   usernameTaken: ['That username is taken.', 'Username ini sudah diambil.'],
   signInFirst: ['Please sign in first.', 'Sila log masuk dulu.'],
+
+  // proximity check-in
+  tooFar: ["You're {d} away", 'Anda {d} dari sini'],
+  getWithin: ['Get within 150 m of the masjid to claim its stamp.', 'Hampiri masjid dalam 150 m untuk claim cop.'],
+  hereClaim: ["You're here — claim your stamp", 'Anda di sini — claim cop'],
+  checkingLocation: ['Checking your location…', 'Menyemak lokasi anda…'],
+  noLocationClaim: ['Location is off, so distance can’t be checked.', 'Lokasi dimatikan, jadi jarak tidak dapat disemak.'],
+  testingOn: ['Testing mode on — distance check off', 'Mod ujian hidup — semakan jarak dimatikan'],
+  tooFarBtn: ['Get closer to claim', 'Hampiri untuk claim'],
+
+  // nearby radar
+  sightings: ['Nearby masjids to collect', 'Masjid berdekatan untuk dikumpul'],
+  radarPill: ['📡 {n} nearby', '📡 {n} berdekatan'],
+
+  // xp & ranks
+  rank: ['Rank', 'Pangkat'],
+  levelN: ['Level {n}', 'Tahap {n}'],
+  xpToNext: ['{n} XP to {r}', '{n} XP ke {r}'],
+  topRank: ['Highest rank reached 🕌', 'Pangkat tertinggi dicapai 🕌'],
+  xpPlus: ['+{n} XP', '+{n} XP'],
+  xpEarned: ['XP earned', 'XP diperoleh'],
+
+  // streaks
+  streakDays: ['🔥 {n}-day streak', '🔥 {n} hari berturut'],
+  streakStart: ['Claim a stamp today to start a streak', 'Claim cop hari ini untuk mulakan streak'],
+  dayStreak: ['Day streak', 'Streak harian'],
+  jumaatStreak: ['Jumaat streak', 'Streak Jumaat'],
+  subuhStreak: ['Subuh streak', 'Streak Subuh'],
+  bonusToday: ['+{n} XP daily bonus', '+{n} XP bonus harian'],
+
+  // leaderboard
+  leaderboard: ['Leaderboard', 'Papan pendahulu'],
+  lbMasjids: ['Most masjids', 'Terbanyak masjid'],
+  lbStreak: ['Longest streak', 'Streak terpanjang'],
+  lbCountries: ['Countries', 'Negara'],
+  lbEmpty: ['No rankings yet. Claim a stamp to join.', 'Belum ada ranking. Claim cop untuk sertai.'],
+  lbYou: ['You', 'Anda'],
 } as const satisfies Record<string, Pair>;
 
 /** Check-in tags are stored in English; this gives each its Malay line. */

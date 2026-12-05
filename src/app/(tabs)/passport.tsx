@@ -10,6 +10,8 @@ import { computeBadges } from '@/lib/badges';
 import { Bi, fmt, T, tr } from '@/lib/i18n';
 import type { Pair } from '@/lib/i18n';
 import { theme, useStore } from '@/lib/store';
+import { statsFromVisits } from '@/lib/xp';
+import { streaksFromVisits } from '@/lib/streaks';
 import type { Visit } from '@/lib/types';
 
 export default function PassportScreen() {
@@ -42,6 +44,11 @@ export default function PassportScreen() {
   const earned = badges.filter((b) => b.progress >= b.goal).length;
   const jumaat = visits.filter((v) => v.prayer === 'Jumaat').length;
   const terawih = visits.filter((v) => v.prayer === 'Terawih').length;
+  const g = useMemo(() => statsFromVisits(visits), [visits]);
+  const streaks = useMemo(() => streaksFromVisits(visits), [visits]);
+  const toNext: Pair | null = g.nextRank
+    ? [`${g.span - g.into} XP to ${g.nextRank.name[0]}`, `${g.span - g.into} XP ke ${g.nextRank.name[1]}`]
+    : null;
 
   // Share card is about places and travel, not prayer counts, to avoid showing off.
   const share = () =>
@@ -64,6 +71,26 @@ export default function PassportScreen() {
             <Stat value={countries.length} label={T.countries} />
             <Stat value={jumaat} label={T.fridays} />
           </View>
+
+          {stamps.length > 0 && (
+            <View style={styles.rankCard}>
+              <View style={styles.rankTop}>
+                <Bi t={g.rank.name} style={styles.rankName} />
+                <Text style={styles.rankXp}>{g.xp.toLocaleString()} XP</Text>
+              </View>
+              <Bi t={fmt(T.levelN, { n: g.level })} style={styles.rankLevel} />
+              <View style={styles.xpBar}>
+                <View style={[styles.xpFill, { width: `${g.span ? Math.min(100, (g.into / g.span) * 100) : 100}%` }]} />
+              </View>
+              <Bi t={toNext ?? T.topRank} style={styles.rankNext} />
+              <View style={styles.streakRow}>
+                <Streak value={streaks.daily} label={T.dayStreak} />
+                <Streak value={streaks.jumaat} label={T.jumaatStreak} />
+                <Streak value={streaks.subuh} label={T.subuhStreak} />
+              </View>
+            </View>
+          )}
+
           {isRamadanSeason() && (
           <Pressable style={styles.ramadanButton} onPress={() => router.push('/ramadan')}>
             <Bi t={['🌙 ' + T.ramadanMode[0], T.ramadanMode[1]]} style={styles.ramadanText} />
@@ -159,6 +186,16 @@ function Stat({ value, label }: { value: number; label: Pair }) {
   );
 }
 
+function Streak({ value, label }: { value: number; label: Pair }) {
+  const on = value > 0;
+  return (
+    <View style={styles.streak}>
+      <Text style={[styles.streakValue, !on && { color: theme.muted }]}>{on ? `🔥 ${value}` : '–'}</Text>
+      <Bi t={label} center style={styles.streakLabel} />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   stats: { flexDirection: 'row', gap: 10 },
   stat: {
@@ -170,6 +207,18 @@ const styles = StyleSheet.create({
   },
   statValue: { color: 'white', fontSize: 26, fontWeight: '800' },
   statLabel: { color: '#CFE6DB', marginTop: 2 },
+  rankCard: { marginTop: 12, backgroundColor: theme.card, borderRadius: 14, padding: 16, borderWidth: 1, borderColor: theme.border },
+  rankTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  rankName: { fontSize: 20, fontWeight: '800', color: theme.text },
+  rankXp: { fontSize: 15, fontWeight: '800', color: theme.gold },
+  rankLevel: { color: theme.muted, fontWeight: '600', marginTop: 2 },
+  xpBar: { height: 10, backgroundColor: theme.greenLight, borderRadius: 6, marginTop: 12, overflow: 'hidden' },
+  xpFill: { height: 10, backgroundColor: theme.gold },
+  rankNext: { color: theme.muted, fontSize: 13, marginTop: 8 },
+  streakRow: { flexDirection: 'row', gap: 10, marginTop: 14 },
+  streak: { flex: 1, backgroundColor: theme.bg, borderRadius: 10, paddingVertical: 10, alignItems: 'center', borderWidth: 1, borderColor: theme.border },
+  streakValue: { fontSize: 17, fontWeight: '800', color: theme.text },
+  streakLabel: { color: theme.muted, fontSize: 11, marginTop: 2 },
   ramadanButton: {
     marginTop: 12,
     backgroundColor: theme.night,

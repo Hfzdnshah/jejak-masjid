@@ -171,3 +171,40 @@ create policy "react as yourself" on public.reactions
   with check (user_id = (select auth.uid()) and exists (select 1 from public.checkins c where c.id = checkin_id));
 create policy "remove own reaction" on public.reactions
   for delete to authenticated using (user_id = (select auth.uid()));
+
+-- ---------- Game layer: XP, levels, friendly leaderboards (already applied) ----------
+-- Tallies live on the profile. The client recomputes them from its own check-ins
+-- and writes them here via the existing "update own profile" policy.
+alter table public.profiles
+  add column if not exists xp integer not null default 0 check (xp >= 0),
+  add column if not exists level integer not null default 1 check (level >= 1),
+  add column if not exists masjid_count integer not null default 0 check (masjid_count >= 0),
+  add column if not exists longest_streak integer not null default 0 check (longest_streak >= 0),
+  add column if not exists countries_count integer not null default 0 check (countries_count >= 0);
+
+-- profiles RLS stays closed. This SECURITY DEFINER function is the ONLY public view
+-- of other users, and it returns a public name + the four tallies + xp/level only:
+-- never email, location, or raw check-ins. Excludes anyone the caller has blocked.
+create or replace function public.leaderboard(metric text default 'masjids')
+returns table (
+  username text, display_name text, xp integer, level integer,
+  masjid_count integer, longest_streak integer, countries_count integer
+)
+language sql stable security definer set search_path = public as $$
+  select p.username, p.display_name, p.xp, p.level,
+         p.masjid_count, p.longest_streak, p.countries_count
+  from public.profiles p
+  where p.masjid_count > 0
+    and not exists (
+      select 1 from public.blocks b
+      where (b.blocker = auth.uid() and b.blocked = p.id)
+         or (b.blocker = p.id and b.blocked = auth.uid())
+    )
+  order by
+    case when metric = 'streak'    then p.longest_streak
+         when metric = 'countries' then p.countries_count
+         else p.masjid_count end desc,
+    p.xp desc
+  limit 50;
+$$;
+grant execute on function public.leaderboard(text) to anon, authenticated;

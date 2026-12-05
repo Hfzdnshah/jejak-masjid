@@ -1,11 +1,12 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef } from 'react';
-import { AccessibilityInfo, Animated, Easing, Image, Pressable, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Stamp } from '@/components/Stamp';
-import { Bi, fmt, T } from '@/lib/i18n';
+import { Bi, fmt, T, tr } from '@/lib/i18n';
 import { SLOTS, stampDesign } from '@/lib/stampDesign';
 import { theme, useStore } from '@/lib/store';
+import { lastVisitXp } from '@/lib/xp';
 
 // Shown right after a check-in: the masjid's own stamp lands on the page.
 export default function StampReveal() {
@@ -53,6 +54,10 @@ export default function StampReveal() {
       <Bi t={isNew ? T.newStamp : T.stampAgain} center style={styles.title} />
       <Bi t={[visit.masjidName, visit.masjidName]} center style={styles.sub} />
       <Bi t={fmt(T.visitNth, { n: earlier.length + 1 })} center style={styles.nth} />
+      {(() => {
+        const earned = lastVisitXp(visits);
+        return earned ? <Text style={styles.xpBadge}>{tr(fmt(T.xpPlus, { n: earned.total }))}</Text> : null;
+      })()}
 
       <Animated.View style={[styles.stamp, { opacity, transform: [{ scale }] }]}>
         <Stamp masjidId={visit.masjidId} name={visit.masjidName} prayer={visit.prayer} date={date} at={visit.createdAt} size={250} />
@@ -90,6 +95,7 @@ const styles = StyleSheet.create({
   sub: { color: theme.muted, marginTop: 4, fontSize: 15 },
   stamp: { marginVertical: 28 },
   nth: { color: theme.green, fontWeight: '700', marginTop: 6 },
+  xpBadge: { color: theme.gold, fontWeight: '800', fontSize: 18, marginTop: 6 },
   edition: { color: theme.gold, fontWeight: '800', fontSize: 15 },
   note: { color: theme.muted, fontSize: 14, lineHeight: 20 },
   photoRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 20, alignSelf: 'stretch', backgroundColor: theme.card, borderRadius: 14, padding: 10, borderWidth: 1, borderColor: theme.border },
