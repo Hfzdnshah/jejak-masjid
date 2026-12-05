@@ -18,6 +18,12 @@ if (typeof document !== 'undefined') {
   `;
   document.head.appendChild(style);
 
+  // Bold blocky wordmark font for the landing screen.
+  const font = document.createElement('link');
+  font.rel = 'stylesheet';
+  font.href = 'https://fonts.googleapis.com/css2?family=Rubik+Mono+One&display=swap';
+  document.head.appendChild(font);
+
   // Add to Home Screen: run full screen like an app.
   for (const [name, content] of [['apple-mobile-web-app-capable', 'yes'], ['mobile-web-app-capable', 'yes'], ['apple-mobile-web-app-title', 'Jejak Masjid']]) {
     const m = document.createElement('meta');

@@ -91,6 +91,12 @@ export const T = {
   qibla: ['Qibla', 'Kiblat'],
   ramadan: ['Ramadan', 'Ramadan'],
 
+  // landing
+  landingTagline: ['Hunt masjids around the world', 'Jejaki masjid di seluruh dunia'],
+  landingEnter: ['Enter', 'Masuk'],
+  landingMap: ['Map', 'Peta'],
+  landingPassport: ['Passport', 'Pasport'],
+
   // map
   next: ['Next prayer', 'Solat seterusnya'],
   todayTimes: ["Today's times", 'Waktu hari ini'],

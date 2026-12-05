@@ -1,12 +1,18 @@
 import '@/lib/webSetup'; // web only: fit the screen like an app
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { useState } from 'react';
+import { View } from 'react-native';
 
+import { Landing } from '@/components/Landing';
 import { AuthProvider } from '@/lib/auth';
 import { Bi, LangProvider, T } from '@/lib/i18n';
 import type { Pair } from '@/lib/i18n';
 import { StoreProvider, theme } from '@/lib/store';
 import { CloudSync } from '@/lib/sync';
+
+// Show the landing once per app launch (resets on a cold start / full refresh).
+let introSeen = false;
 
 // Screen titles in the bilingual style.
 const h = (t: Pair, color: string = theme.text) => () => (
@@ -14,12 +20,14 @@ const h = (t: Pair, color: string = theme.text) => () => (
 );
 
 export default function RootLayout() {
+  const [showIntro, setShowIntro] = useState(!introSeen);
+  const dismissIntro = () => { introSeen = true; setShowIntro(false); };
   return (
     <LangProvider>
     <AuthProvider>
     <StoreProvider>
       <CloudSync />
-      <StatusBar style="dark" />
+      <StatusBar style={showIntro ? 'light' : 'dark'} />
       <Stack screenOptions={{ headerTintColor: theme.green }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen
@@ -47,6 +55,11 @@ export default function RootLayout() {
           }}
         />
       </Stack>
+      {showIntro && (
+        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
+          <Landing onEnter={dismissIntro} />
+        </View>
+      )}
     </StoreProvider>
     </AuthProvider>
     </LangProvider>
