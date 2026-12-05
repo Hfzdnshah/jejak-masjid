@@ -1,10 +1,22 @@
 import 'maplibre-gl/dist/maplibre-gl.css';
 
 import maplibregl from 'maplibre-gl';
-import { useEffect, useRef } from 'react';
+import { Component, useEffect, useRef } from 'react';
+import type { ReactNode } from 'react';
 
 import { theme } from '@/lib/store';
+import { LeafletMap } from './MasjidMapLeaflet.web';
 import type { MasjidMapProps } from './MasjidMap';
+
+/** True if this browser can run WebGL (MapLibre needs it; some phones/browsers turn it off). */
+function webglSupported(): boolean {
+  try {
+    const c = document.createElement('canvas');
+    return !!(window.WebGLRenderingContext && (c.getContext('webgl') || c.getContext('experimental-webgl')));
+  } catch {
+    return false;
+  }
+}
 
 // Free 3D vector map: OpenFreeMap "liberty" style (no API key), rendered with MapLibre GL.
 // Buildings extrude in 3D and the camera is tilted so you "fly into" the city, like KL Flow.
@@ -18,7 +30,7 @@ function dot(color: string, size: number): HTMLDivElement {
 }
 
 /** The web map: MapLibre GL + OpenFreeMap (free, no key), 3D buildings, tilt and rotate. */
-export function MasjidMap({ initialCenter, user, masjids, isVisited, onSelect, onLongPress, onMoveEnd }: MasjidMapProps) {
+function MapLibreMap({ initialCenter, user, masjids, isVisited, onSelect, onLongPress, onMoveEnd }: MasjidMapProps) {
   const box = useRef<HTMLDivElement | null>(null);
   const map = useRef<maplibregl.Map | null>(null);
   const ready = useRef(false);
@@ -28,18 +40,25 @@ export function MasjidMap({ initialCenter, user, masjids, isVisited, onSelect, o
   const cb = useRef({ onSelect, onLongPress, onMoveEnd });
   cb.current = { onSelect, onLongPress, onMoveEnd };
 
+  const failed = useRef(false);
   useEffect(() => {
-    if (!box.current || map.current) return;
-    const m = new maplibregl.Map({
+    if (!box.current || map.current || failed.current) return;
+    let m: maplibregl.Map;
+    try {
+      m = new maplibregl.Map({
       container: box.current,
       style: STYLE,
       center: [initialCenter.longitude, initialCenter.latitude],
       zoom: 15,
       pitch: PITCH,
       bearing: -18,
-      attributionControl: { compact: true },
-      // A tap on an existing masjid marker must not also register as "add a masjid".
-    });
+        attributionControl: { compact: true },
+      });
+    } catch {
+      // No WebGL (or GL init failed): tell the boundary to show the flat map instead.
+      failed.current = true;
+      throw new Error('maplibre-webgl-unavailable');
+    }
     m.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-right');
     m.on('load', () => {
       ready.current = true;
@@ -95,4 +114,26 @@ export function MasjidMap({ initialCenter, user, masjids, isVisited, onSelect, o
 
   // isolation keeps the map's own stacking context below the app's banner and buttons.
   return <div ref={box} style={{ position: 'absolute', inset: 0, zIndex: 0, isolation: 'isolate' }} />;
+}
+
+// If MapLibre throws at any point (e.g. WebGL dies mid-session), fall back to the flat map
+// instead of white-screening the whole app.
+class MapErrorBoundary extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
+}
+
+/** Picks the 3D MapLibre map when WebGL is available, otherwise the flat Leaflet map. */
+export function MasjidMap(props: MasjidMapProps) {
+  if (!webglSupported()) return <LeafletMap {...props} />;
+  return (
+    <MapErrorBoundary fallback={<LeafletMap {...props} />}>
+      <MapLibreMap {...props} />
+    </MapErrorBoundary>
+  );
 }
