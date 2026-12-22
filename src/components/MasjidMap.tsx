@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import MapView, { Marker } from 'react-native-maps';
 
+import { Tap } from '@/components/Tap';
 import { theme } from '@/lib/store';
 import type { Masjid } from '@/lib/types';
 
@@ -68,9 +69,9 @@ export function MasjidMap({ initialCenter, masjids, isVisited, onSelect, onLongP
           />
         ))}
       </MapView>
-      <Pressable style={styles.toggle} onPress={toggle} accessibilityLabel="Toggle 3D view">
+      <Tap style={styles.toggle} onPress={toggle} accessibilityLabel="Toggle 3D view">
         <Text style={styles.toggleText}>{is3D ? '3D' : '2D'}</Text>
-      </Pressable>
+      </Tap>
     </View>
   );
 }
@@ -92,5 +93,5 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 2 },
     elevation: 4,
   },
-  toggleText: { fontWeight: '800', color: theme.green, fontSize: 15 },
+  toggleText: { fontWeight: '700', color: theme.green, fontSize: 15 },
 });

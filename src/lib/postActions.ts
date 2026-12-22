@@ -11,7 +11,9 @@ import { REPORT_REASONS } from './moderation';
 export function openPostMenu(post: Post, me: string, onRemoved: (what: 'post' | 'user') => void) {
   if (post.user_id === me) {
     ask(line(T.yourPost), undefined, [
-      { text: line(T.deleteFromCommunity), style: 'destructive', onPress: async () => { await deletePost(post.id, post.photo_path); onRemoved('post'); } },
+      { text: line(T.deleteFromCommunity), style: 'destructive', onPress: async () => {
+        try { await deletePost(post.id, post.photo_path); onRemoved('post'); } catch { ask(line(T.deleteFail), lines(T.checkInternet)); }
+      } },
       { text: line(T.cancel), style: 'cancel' },
     ]);
     return;
@@ -21,12 +23,14 @@ export function openPostMenu(post: Post, me: string, onRemoved: (what: 'post' | 
   ask(line(T.thisPost), undefined, [
     { text: line(T.reportPost), onPress: () => askReason(post, onRemoved) },
     {
-      text: who ? `${T.block[0]} ${who} · ${T.block[1]}` : line(T.block),
+      text: who ? line(fmt(T.blockWho, { u: who })) : line(T.block),
       style: 'destructive',
       onPress: () =>
         ask(line(blockQ), lines(T.blockMsg), [
           { text: line(T.cancel), style: 'cancel' },
-          { text: line(T.block), style: 'destructive', onPress: async () => { await blockUser(me, post.user_id); onRemoved('user'); } },
+          { text: line(T.block), style: 'destructive', onPress: async () => {
+            try { await blockUser(me, post.user_id); onRemoved('user'); } catch { ask(line(T.blockFail), lines(T.checkInternet)); }
+          } },
         ]),
     },
     { text: line(T.cancel), style: 'cancel' },

@@ -1,20 +1,35 @@
 import type { Choice } from './dialog';
+import { line, T } from './i18n';
+import { theme } from './store';
 
-// react-native-web's Alert does nothing, so the web uses the browser's own dialogs:
-// a message alone -> alert; one action + Cancel -> confirm; a menu -> numbered prompt.
+// react-native-web's Alert does nothing, so the web uses the browser's own <dialog>:
+// it traps focus, closes on Escape, and every choice is a real button.
 export function ask(title: string, message?: string, choices?: Choice[]) {
-  const text = message ? `${title}\n\n${message}` : title;
-  const actions = (choices ?? []).filter((c) => c.style !== 'cancel');
-  if (actions.length === 0) {
-    window.alert(text);
-    return;
+  const box = document.createElement('dialog');
+  box.className = 'jm-dialog';
+  const h = document.createElement('h2');
+  h.textContent = title;
+  h.id = `jm-dialog-${Date.now()}`;
+  box.setAttribute('aria-labelledby', h.id);
+  box.append(h);
+  if (message) {
+    const p = document.createElement('p');
+    p.textContent = message;
+    box.append(p);
   }
-  if (actions.length === 1) {
-    if (window.confirm(`${text}\n\n→ ${actions[0].text}?`)) actions[0].onPress?.();
-    return;
+  const list: Choice[] = choices?.length ? choices : [{ text: line(T.close) }];
+  // Cancel goes last, closest to the thumb, whatever order the caller used.
+  for (const c of [...list.filter((x) => x.style !== 'cancel'), ...list.filter((x) => x.style === 'cancel')]) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = c.text;
+    if (c.style === 'destructive') b.style.color = theme.danger;
+    if (c.style === 'cancel') b.style.fontWeight = '400';
+    b.onclick = () => { box.close(); c.onPress?.(); };
+    box.append(b);
   }
-  const menu = actions.map((c, i) => `${i + 1}. ${c.text}`).join('\n');
-  const pick = window.prompt(`${text}\n\n${menu}\n\n(1-${actions.length})`);
-  const n = Number(pick);
-  if (Number.isInteger(n) && n >= 1 && n <= actions.length) actions[n - 1].onPress?.();
+  box.addEventListener('close', () => box.remove());
+  box.addEventListener('click', (e) => { if (e.target === box) box.close(); }); // tap outside
+  document.body.append(box);
+  box.showModal();
 }

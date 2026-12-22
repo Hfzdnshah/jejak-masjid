@@ -185,14 +185,14 @@ export const T = {
 
   // explore
   explore: ['Explore', 'Teroka'],
-  exploreTitle: ['Discover', 'Terokai'],
-  exploreSub: ["Allah's houses around the world, through the eyes of jemaah", 'Rumah Allah di seluruh dunia, melalui lensa jemaah'],
-  exploreSearch: ['Search a masjid or place', 'Cari masjid atau tempat'],
-  featured: ['Most visited this week', 'Paling dikunjungi minggu ini'],
+  exploreTitle: ['Explore', 'Teroka'],
+  exploreSub: ['Masjid photos taken by jemaah around the world', 'Gambar masjid oleh jemaah di seluruh dunia'],
+  exploreSearch: ['Search by masjid name', 'Cari nama masjid'],
+  featured: ['Most photos this week', 'Paling banyak gambar minggu ini'],
   photosCount: ['{n} photos', '{n} gambar'],
   latest: ['Latest', 'Terkini'],
   nothingHere: ['Nothing here yet', 'Belum ada apa-apa'],
-  nothingHereMsg: ['Try another state or search, or be the first to post a photo here.', 'Cuba negeri atau carian lain, atau jadi yang pertama kongsi gambar di sini.'],
+  nothingHereMsg: ['Try another place or search, or be the first to post a photo here.', 'Cuba tempat atau carian lain, atau jadi yang pertama kongsi gambar di sini.'],
 
   // passport
   ramadanMode: ['Ramadan mode', 'Mod Ramadan'],
@@ -267,10 +267,10 @@ export const T = {
   postGone: ['This post is no longer available.', 'Hantaran ini tiada lagi.'],
 
   // masjid page
-  visitedTimes: ['visited {n}×', 'dilawati {n}×'],
-  notVisited: ['not visited yet', 'belum dilawati'],
+  visitedTimes: ['Visited {n}×', 'Dilawati {n}×'],
+  notVisited: ['Not visited yet', 'Belum dilawati'],
   checkInAgain: ['Check in again', 'Daftar masuk lagi'],
-  communityPhotos: ['Photos from jemaah · {n}', 'Gambar jemaah · {n}'],
+  communityPhotos: ['{n} photos from jemaah', '{n} gambar jemaah'],
   myVisits: ['My visits', 'Lawatan saya'],
   visitsEmpty: ['Your visits, notes and photos here will show up in this list.', 'Lawatan, nota dan gambar anda di sini akan dipaparkan di senarai ini.'],
 
@@ -294,7 +294,7 @@ export const T = {
 
   // login
   joinTitle: ['Join the community', 'Sertai komuniti'],
-  welcomeBack: ['Welcome back', 'Selamat kembali'],
+  welcomeBack: ['Sign in', 'Log masuk'],
   password: ['Password', 'Kata laluan'],
   passwordHint: ['At least 8 characters.', 'Sekurang-kurangnya 8 aksara.'],
   createAccount: ['Create account', 'Daftar akaun'],
@@ -338,26 +338,26 @@ export const T = {
   // proximity check-in
   tooFar: ["You're {d} away", 'Anda {d} dari sini'],
   getWithin: ['Get within 150 m of the masjid to claim its stamp.', 'Hampiri masjid dalam 150 m untuk claim cop.'],
-  hereClaim: ["You're here — claim your stamp", 'Anda di sini — claim cop'],
+  hereClaim: ["You're here. Add a photo to claim the stamp.", 'Anda di sini. Tambah gambar untuk claim cop.'],
   checkingLocation: ['Checking your location…', 'Menyemak lokasi anda…'],
-  noLocationClaim: ['Location is off, so distance can’t be checked.', 'Lokasi dimatikan, jadi jarak tidak dapat disemak.'],
-  testingOn: ['Testing mode on — distance check off', 'Mod ujian hidup — semakan jarak dimatikan'],
+  noLocationClaim: ["Couldn't get your location, so the distance isn't checked.", 'Lokasi anda tidak dapat dikesan, jadi jarak tidak disemak.'],
+  testingOn: ['Testing mode: distance check is off', 'Mod ujian: semakan jarak dimatikan'],
   tooFarBtn: ['Get closer to claim', 'Hampiri untuk claim'],
 
   // nearby radar
   sightings: ['Nearby masjids to collect', 'Masjid berdekatan untuk dikumpul'],
-  radarPill: ['📡 {n} nearby', '📡 {n} berdekatan'],
+  radarPill: ['{n} nearby', '{n} berdekatan'],
 
   // xp & ranks
   rank: ['Rank', 'Pangkat'],
   levelN: ['Level {n}', 'Tahap {n}'],
   xpToNext: ['{n} XP to {r}', '{n} XP ke {r}'],
-  topRank: ['Highest rank reached 🕌', 'Pangkat tertinggi dicapai 🕌'],
+  topRank: ['Highest rank reached', 'Pangkat tertinggi dicapai'],
   xpPlus: ['+{n} XP', '+{n} XP'],
   xpEarned: ['XP earned', 'XP diperoleh'],
 
   // streaks
-  streakDays: ['🔥 {n}-day streak', '🔥 {n} hari berturut'],
+  streakDays: ['{n}-day streak', '{n} hari berturut'],
   streakStart: ['Claim a stamp today to start a streak', 'Claim cop hari ini untuk mulakan streak'],
   dayStreak: ['Day streak', 'Streak harian'],
   jumaatStreak: ['Jumaat streak', 'Streak Jumaat'],
@@ -371,6 +371,21 @@ export const T = {
   lbCountries: ['Countries', 'Negara'],
   lbEmpty: ['No rankings yet. Claim a stamp to join.', 'Belum ada ranking. Claim cop untuk sertai.'],
   lbYou: ['You', 'Anda'],
+  showAll: ['Show all {n}', 'Tunjuk semua {n}'],
+  showLess: ['Show less', 'Tunjuk kurang'],
+
+  // when something goes wrong or is not known
+  klTimes: ['Times for Kuala Lumpur. Turn on location for yours.', 'Waktu Kuala Lumpur. Hidupkan lokasi untuk waktu anda.'],
+  noMatch: ['No masjid here matches. Clear the search or filter.', 'Tiada masjid sepadan di sini. Kosongkan carian atau penapis.'],
+  tryAgain: ['Try again', 'Cuba lagi'],
+  stampMissing: ['This stamp is not on this phone.', 'Cop ini tiada di telefon ini.'],
+  blockFail: ["Couldn't block this user", 'Tidak dapat menyekat pengguna ini'],
+  postOptions: ['Post options', 'Pilihan hantaran'],
+  editName: ['Change name', 'Tukar nama'],
+  photoOf: ['Photo of {m}', 'Gambar {m}'],
+  doubleTap: ['Double-tap the photo to say MasyaAllah', 'Tekan dua kali pada gambar untuk MasyaAllah'],
+  blockWho: ['Block {u}', 'Sekat {u}'],
+  north: ['N', 'U'],
 } as const satisfies Record<string, Pair>;
 
 /** Check-in tags are stored in English; this gives each its Malay line. */

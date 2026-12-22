@@ -27,12 +27,12 @@ export function VisitRecord({ masjidId, name, visits }: { masjidId: string; name
   sorted.forEach((v) => byPrayer.set(v.prayer, (byPrayer.get(v.prayer) ?? 0) + 1));
 
   const n = visits.length;
-  const stampSize = Math.floor((width - 40 - 24) / 3);
+  const stampSize = Math.min(150, Math.floor((width - 40 - 24) / 3));
 
   return (
     <View>
       <Bi t={T.visitRecord} style={styles.section} />
-      <View style={styles.card}>
+      <View>
         <View style={styles.top}>
           <View style={styles.bigBox}>
             <Text style={styles.big}>{n}</Text>
@@ -45,7 +45,7 @@ export function VisitRecord({ masjidId, name, visits }: { masjidId: string; name
             </View>
             <View>
               <Bi t={T.lastVisit} style={styles.k} />
-              <Text style={styles.v}>{day(last.createdAt)} · {tr(ago(last.createdAt))}</Text>
+              <Text style={styles.v}>{day(last.createdAt)} ({tr(ago(last.createdAt))})</Text>
             </View>
           </View>
         </View>
@@ -70,7 +70,7 @@ export function VisitRecord({ masjidId, name, visits }: { masjidId: string; name
         <Bi t={T.byPrayer} style={[styles.k, { marginTop: 14 }]} />
         <View style={styles.chips}>
           {[...byPrayer.entries()].map(([p, c]) => (
-            <Text key={p} style={styles.chip}>{p} ×{c}</Text>
+            <Text key={p} style={styles.chip}>{p} <Text style={{ fontWeight: '700' }}>{c}</Text></Text>
           ))}
         </View>
       </View>
@@ -90,14 +90,13 @@ export function VisitRecord({ masjidId, name, visits }: { masjidId: string; name
 }
 
 const styles = StyleSheet.create({
-  section: { fontSize: 18, fontWeight: '800', color: theme.text, marginTop: 28, marginBottom: 10 },
+  section: { fontSize: 18, fontWeight: '700', color: theme.text, marginTop: 28, marginBottom: 10 },
   sub: { color: theme.muted, fontSize: 13 },
-  card: { backgroundColor: theme.card, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: theme.border },
   top: { flexDirection: 'row', gap: 16, alignItems: 'center' },
-  bigBox: { width: 92, height: 92, borderRadius: 46, backgroundColor: theme.green, alignItems: 'center', justifyContent: 'center' },
-  big: { color: 'white', fontSize: 34, fontWeight: '800', lineHeight: 38 },
-  bigLabel: { color: '#CFE6DB', fontSize: 12 },
-  k: { color: theme.muted, fontSize: 12 },
+  bigBox: { width: 84 },
+  big: { color: theme.green, fontSize: 48, fontWeight: '700', lineHeight: 52 },
+  bigLabel: { color: theme.muted, fontSize: 13 },
+  k: { color: theme.muted, fontSize: 13 },
   v: { color: theme.text, fontWeight: '700', marginTop: 1 },
   bar: { flexDirection: 'row', height: 10, borderRadius: 5, overflow: 'hidden', marginTop: 6, gap: 2 },
   legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 8 },
@@ -105,8 +104,8 @@ const styles = StyleSheet.create({
   dot: { width: 8, height: 8, borderRadius: 4 },
   legendText: { color: theme.text, fontSize: 12 },
   usual: { color: theme.text, marginTop: 10, fontWeight: '600' },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 },
-  chip: { backgroundColor: theme.greenLight, color: theme.green, fontWeight: '700', fontSize: 13, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, overflow: 'hidden' },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 14, marginTop: 4 },
+  chip: { color: theme.text, fontSize: 14 },
   book: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   no: { color: theme.muted, fontSize: 12, marginTop: 4 },
 });

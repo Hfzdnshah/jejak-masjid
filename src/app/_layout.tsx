@@ -11,8 +11,10 @@ import type { Pair } from '@/lib/i18n';
 import { StoreProvider, theme } from '@/lib/store';
 import { CloudSync } from '@/lib/sync';
 
-// Show the landing once per app launch (resets on a cold start / full refresh).
-let introSeen = false;
+// Show the landing once per app launch. A refresh or a shared link that opens on a
+// particular screen goes straight there.
+const openedDeep = typeof window !== 'undefined' && !!window.location && !/^\/(jejak-masjid\/?)?$/.test(window.location.pathname);
+let introSeen = openedDeep;
 
 // Screen titles in the bilingual style.
 const h = (t: Pair, color: string = theme.text) => () => (
@@ -27,8 +29,8 @@ export default function RootLayout() {
     <AuthProvider>
     <StoreProvider>
       <CloudSync />
-      <StatusBar style={showIntro ? 'light' : 'dark'} />
-      <Stack screenOptions={{ headerTintColor: theme.green }}>
+      <StatusBar style="dark" />
+      <Stack screenOptions={{ headerTintColor: theme.green, headerStyle: { backgroundColor: theme.bg }, headerShadowVisible: false, contentStyle: { backgroundColor: theme.bg } }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen
           name="checkin/[id]"
@@ -41,7 +43,7 @@ export default function RootLayout() {
         <Stack.Screen name="photo/[id]" options={{ title: '' }} />
         <Stack.Screen name="stamp/[id]" options={{ presentation: 'fullScreenModal', headerShown: false }} />
         <Stack.Screen name="auth-callback" options={{ headerShown: false }} />
-        <Stack.Screen name="login" options={{ presentation: 'modal', headerTitle: h(T.signIn) }} />
+        <Stack.Screen name="login" options={{ presentation: 'modal', title: '' }} />
         <Stack.Screen name="user/[id]" options={{ title: '' }} />
         <Stack.Screen name="post/[id]" options={{ headerTitle: h(T.post) }} />
         <Stack.Screen name="qibla" options={{ headerTitle: h(T.qibla) }} />
@@ -56,7 +58,7 @@ export default function RootLayout() {
         />
       </Stack>
       {showIntro && (
-        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
+        <View accessibilityViewIsModal aria-modal style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
           <Landing onEnter={dismissIntro} />
         </View>
       )}

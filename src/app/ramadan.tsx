@@ -7,7 +7,8 @@ import {
   nightDate,
   terawihByNight,
 } from '@/lib/ramadan';
-import { Bi, fmt, line, lines, T, tagPair } from '@/lib/i18n';
+import { Icon } from '@/components/Icon';
+import { Bi, fmt, T } from '@/lib/i18n';
 import { theme, useStore } from '@/lib/store';
 
 export default function RamadanScreen() {
@@ -20,7 +21,7 @@ export default function RamadanScreen() {
 
   return (
     <ScrollView style={{ backgroundColor: theme.night }} contentContainerStyle={styles.content}>
-      <Text style={styles.moon}>🌙</Text>
+      <View style={{ alignItems: 'center' }}><Icon name="moon" size={36} color={theme.gold} /></View>
       {countdown > 0 ? (
         <Bi t={fmt(T.daysUntil, { n: countdown })} center style={styles.heading} />
       ) : (
@@ -68,18 +69,14 @@ export default function RamadanScreen() {
 
 const styles = StyleSheet.create({
   content: { padding: 20, paddingBottom: 48 },
-  moon: { fontSize: 40, textAlign: 'center', marginTop: 8 },
-  heading: { color: 'white', fontSize: 22, fontWeight: '800', textAlign: 'center', marginTop: 8 },
+  heading: { color: 'white', fontSize: 22, fontWeight: '700', textAlign: 'center', marginTop: 8 },
   sub: { color: '#B9C4D6', textAlign: 'center', marginTop: 6, lineHeight: 20 },
   stats: { flexDirection: 'row', gap: 10, marginTop: 20 },
   stat: {
     flex: 1,
-    backgroundColor: '#1E2A44',
-    borderRadius: 14,
-    paddingVertical: 14,
     alignItems: 'center',
   },
-  statValue: { color: theme.gold, fontSize: 26, fontWeight: '800' },
+  statValue: { color: theme.gold, fontSize: 26, fontWeight: '700' },
   statLabel: { color: '#B9C4D6', marginTop: 2 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 20 },
   night: {
@@ -91,9 +88,9 @@ const styles = StyleSheet.create({
     padding: 6,
   },
   nightDone: { backgroundColor: theme.gold },
-  nightNum: { color: 'white', fontWeight: '800', fontSize: 16 },
+  nightNum: { color: 'white', fontWeight: '700', fontSize: 16 },
   nightNumDone: { color: theme.night },
-  nightDate: { color: '#8D9AB0', fontSize: 11 },
-  nightMasjid: { color: theme.night, fontSize: 10, marginTop: 4, fontWeight: '600' },
+  nightDate: { color: '#8D9AB0', fontSize: 12 },
+  nightMasjid: { color: theme.night, fontSize: 11, marginTop: 4, fontWeight: '600' },
   footnote: { color: '#8D9AB0', fontSize: 12, textAlign: 'center', marginTop: 24, lineHeight: 18 },
 });

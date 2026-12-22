@@ -84,7 +84,8 @@ export async function setReaction(me: string, postId: string, on: boolean) {
 }
 
 export async function deletePost(postId: string, photoPath?: string) {
-  await supabase.from('checkins').delete().eq('id', postId);
+  const { error } = await supabase.from('checkins').delete().eq('id', postId);
+  if (error) throw error; // never say it is deleted when it is not
   if (photoPath) await supabase.storage.from('wall').remove([photoPath]);
 }
 
@@ -153,12 +154,15 @@ export async function isFollowing(me: string, them: string) {
 }
 
 export async function setFollowing(me: string, them: string, follow: boolean) {
-  if (follow) await supabase.from('follows').insert({ following: them });
-  else await supabase.from('follows').delete().eq('follower', me).eq('following', them);
+  const { error } = follow
+    ? await supabase.from('follows').insert({ following: them })
+    : await supabase.from('follows').delete().eq('follower', me).eq('following', them);
+  if (error && error.code !== '23505') throw error; // 23505: already following
 }
 
 export async function blockUser(me: string, them: string) {
-  await supabase.from('blocks').insert({ blocked: them });
+  const { error } = await supabase.from('blocks').insert({ blocked: them });
+  if (error && error.code !== '23505') throw error; // 23505: already blocked
   // Blocking also removes any follow in either direction.
   await supabase.from('follows').delete().eq('follower', me).eq('following', them);
 }

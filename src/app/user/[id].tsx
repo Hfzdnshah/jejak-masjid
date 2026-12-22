@@ -1,7 +1,8 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, FlatList, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Image, StyleSheet, Text, View } from 'react-native';
 
+import { Tap } from '@/components/Tap';
 import { useAuth } from '@/lib/auth';
 import { blockUser, fetchProfile, fetchUserPosts, isFollowing, photoUrl, setFollowing } from '@/lib/cloud';
 import type { Post } from '@/lib/cloud';
@@ -21,24 +22,33 @@ export default function UserScreen() {
   const [posts, setPosts] = useState<Post[]>([]);
   const [following, setFollow] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [tries, setTries] = useState(0);
 
   useEffect(() => {
     if (!me) return;
     (async () => {
+      setLoading(true);
+      setFailed(false);
       try {
         const [p, list, f] = await Promise.all([fetchProfile(id), fetchUserPosts(id), isFollowing(me, id)]);
         setInfo(p); setPosts(list); setFollow(f);
+      } catch {
+        setFailed(true);
       } finally {
         setLoading(false);
       }
     })();
-  }, [id, me]);
+  }, [id, me, tries]);
 
   const toggleFollow = async () => {
     const next = !following;
-    setFollow(next); // update straight away, undo if it fails
-    setInfo((i) => (i ? { ...i, followers: i.followers + (next ? 1 : -1) } : i));
-    try { await setFollowing(me!, id, next); } catch { setFollow(!next); }
+    const show = (on: boolean) => {
+      setFollow(on);
+      setInfo((i) => (i ? { ...i, followers: i.followers + (on ? 1 : -1) } : i));
+    };
+    show(next); // update straight away, undo if it fails
+    try { await setFollowing(me!, id, next); } catch { show(!next); }
   };
 
   const block = () => {
@@ -46,12 +56,22 @@ export default function UserScreen() {
     const q = line([fmt(T.blockQ, { u: who ?? T.thisUser[0] })[0], fmt(T.blockQ, { u: who ?? T.thisUser[1] })[1]]);
     ask(q, lines(T.blockMsg), [
       { text: line(T.cancel), style: 'cancel' },
-      { text: line(T.block), style: 'destructive', onPress: async () => { await blockUser(me!, id); router.back(); } },
+      { text: line(T.block), style: 'destructive', onPress: async () => {
+        try { await blockUser(me!, id); router.back(); } catch { ask(line(T.blockFail), lines(T.checkInternet)); }
+      } },
     ]);
   };
 
   if (!me) return <Bi t={T.signInToSee} center style={styles.center} />;
   if (loading) return <ActivityIndicator style={{ marginTop: 60 }} color={theme.green} />;
+  if (failed) {
+    return (
+      <View style={{ alignItems: 'center' }}>
+        <Bi t={T.loadError} center style={styles.center} />
+        <Tap style={[styles.follow, { flex: 0, paddingHorizontal: 24 }]} onPress={() => setTries((n) => n + 1)}><Bi t={T.tryAgain} center style={styles.followText} /></Tap>
+      </View>
+    );
+  }
   if (!info?.profile) return <Bi t={T.userNotFound} center style={styles.center} />;
 
   const name = info.profile.display_name || info.profile.username;
@@ -80,21 +100,21 @@ export default function UserScreen() {
           </View>
           {!isMe && (
             <View style={styles.row}>
-              <Pressable style={[styles.follow, following && styles.followOn]} onPress={toggleFollow}>
+              <Tap style={[styles.follow, following && styles.followOn]} onPress={toggleFollow}>
                 <Bi t={following ? T.following : T.follow} center style={[styles.followText, following && { color: theme.green }]} />
-              </Pressable>
-              <Pressable style={styles.more} onPress={block} accessibilityLabel="Block user">
+              </Tap>
+              <Tap style={styles.more} onPress={block} accessibilityLabel={line(T.block)}>
                 <Bi t={T.block} center style={styles.moreText} />
-              </Pressable>
+              </Tap>
             </View>
           )}
         </View>
       }
       ListEmptyComponent={<Bi t={T.noPhotosYet} center style={styles.center} />}
       renderItem={({ item }) => (
-        <Pressable style={styles.tile} onPress={() => router.push({ pathname: '/post/[id]', params: { id: item.id } })}>
-          <Image source={{ uri: photoUrl(item.photo_path) }} style={styles.tileImage} />
-        </Pressable>
+        <Tap style={styles.tile} accessibilityLabel={line(fmt(T.photoOf, { m: item.masjid_name }))} onPress={() => router.push({ pathname: '/post/[id]', params: { id: item.id } })}>
+          <Image alt="" source={{ uri: photoUrl(item.photo_path) }} style={styles.tileImage} />
+        </Tap>
       )}
     />
   );
@@ -113,18 +133,18 @@ const styles = StyleSheet.create({
   center: { textAlign: 'center', color: theme.muted, marginTop: 40, padding: 20 },
   header: { alignItems: 'center', padding: 20 },
   avatar: { width: 76, height: 76, borderRadius: 38, backgroundColor: theme.green, alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: theme.gold },
-  avatarText: { color: 'white', fontSize: 32, fontWeight: '800' },
-  name: { fontSize: 20, fontWeight: '800', color: theme.text, marginTop: 10 },
+  avatarText: { color: 'white', fontSize: 32, fontWeight: '700' },
+  name: { fontSize: 20, fontWeight: '700', color: theme.text, marginTop: 10 },
   handle: { color: theme.muted },
   stats: { flexDirection: 'row', alignSelf: 'stretch', marginTop: 16 },
-  statValue: { fontSize: 18, fontWeight: '800', color: theme.text },
+  statValue: { fontSize: 18, fontWeight: '700', color: theme.text },
   statLabel: { color: theme.muted, fontSize: 12 },
   row: { flexDirection: 'row', gap: 8, alignSelf: 'stretch', marginTop: 16 },
-  follow: { flex: 1, backgroundColor: theme.green, borderRadius: 12, paddingVertical: 11, alignItems: 'center' },
+  follow: { flex: 1, backgroundColor: theme.green, borderRadius: 12, minHeight: 44, justifyContent: 'center', alignItems: 'center' },
   followOn: { backgroundColor: theme.greenLight },
-  followText: { color: 'white', fontWeight: '800' },
+  followText: { color: 'white', fontWeight: '700' },
   more: { borderWidth: 1, borderColor: theme.border, borderRadius: 12, paddingHorizontal: 16, justifyContent: 'center' },
-  moreText: { color: '#B3261E', fontWeight: '700' },
+  moreText: { color: theme.danger, fontWeight: '700' },
   tile: { flex: 1 / 3, aspectRatio: 1 },
   tileImage: { width: '100%', height: '100%', backgroundColor: theme.greenLight },
 });

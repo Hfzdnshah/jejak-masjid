@@ -1,7 +1,8 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { Tap } from '@/components/Tap';
 import { Bi, fmt, line, lines, T, tagPair, useLang } from '@/lib/i18n';
 import { theme, useStore } from '@/lib/store';
 
@@ -34,6 +35,7 @@ export default function AddMasjidScreen() {
       <TextInput
         style={styles.input}
         placeholder={line(T.namePh)}
+        accessibilityLabel={line(T.name)}
         placeholderTextColor={theme.muted}
         value={name}
         onChangeText={setName}
@@ -43,25 +45,26 @@ export default function AddMasjidScreen() {
       <Bi t={T.type} style={styles.label} />
       <View style={styles.row}>
         {(['masjid', 'surau'] as const).map((k) => (
-          <Pressable
+          <Tap
             key={k}
             onPress={() => setKind(k)}
+            accessibilityState={{ selected: kind === k }}
             style={[styles.chip, kind === k && styles.chipOn]}
           >
             <Text style={[styles.chipText, kind === k && styles.chipTextOn]}>
               {k === 'masjid' ? 'Masjid' : 'Surau'}
             </Text>
-          </Pressable>
+          </Tap>
         ))}
       </View>
 
-      <Pressable
+      <Tap
         style={[styles.save, !name.trim() && { opacity: 0.5 }]}
         onPress={save}
         disabled={!name.trim()}
       >
         <Bi t={T.addAndCheckIn} center style={styles.saveText} />
-      </Pressable>
+      </Tap>
     </View>
   );
 }
@@ -85,8 +88,9 @@ const styles = StyleSheet.create({
     borderColor: theme.border,
     backgroundColor: theme.card,
     borderRadius: 20,
-    paddingVertical: 8,
-    paddingHorizontal: 16,
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: 18,
   },
   chipOn: { backgroundColor: theme.green, borderColor: theme.green },
   chipText: { color: theme.text },
@@ -98,5 +102,5 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     alignItems: 'center',
   },
-  saveText: { color: 'white', fontSize: 17, fontWeight: '800' },
+  saveText: { color: 'white', fontSize: 17, fontWeight: '700' },
 });

@@ -4,6 +4,7 @@ import maplibregl from 'maplibre-gl';
 import { Component, useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 
+import { line, T } from '@/lib/i18n';
 import { theme } from '@/lib/store';
 import { LeafletMap } from './MasjidMapLeaflet.web';
 import type { MasjidMapProps } from './MasjidMap';
@@ -26,6 +27,18 @@ const PITCH = 55;
 function dot(color: string, size: number): HTMLDivElement {
   const el = document.createElement('div');
   el.style.cssText = `width:${size}px;height:${size}px;border-radius:50%;background:${color};border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4);cursor:pointer`;
+  return el;
+}
+
+/** Collected masjids are gold with a tick, so colour is not the only difference. */
+function pin(done: boolean): HTMLButtonElement {
+  const el = document.createElement('button');
+  el.type = 'button';
+  el.style.cssText = 'width:36px;height:36px;padding:0;border:0;background:none;cursor:pointer;display:grid;place-items:center';
+  const face = dot(done ? theme.gold : theme.green, 24);
+  face.style.boxSizing = 'border-box';
+  if (done) face.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#0E1729" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  el.append(face);
   return el;
 }
 
@@ -72,13 +85,33 @@ function MapLibreMap({ initialCenter, user, masjids, isVisited, onSelect, onLong
       if (user) placeUser(user);
     });
     m.on('click', () => cb.current.onSelect(null));
-    m.on('contextmenu', (e) => cb.current.onLongPress({ latitude: e.lngLat.lat, longitude: e.lngLat.lng }));
+    // iPhone Safari never sends 'contextmenu' for a long press, so time the touch ourselves.
+    // Android sends both: whichever comes first wins.
+    let lastPress = 0;
+    const press = (p: maplibregl.LngLat) => {
+      if (Date.now() - lastPress < 1000) return;
+      lastPress = Date.now();
+      cb.current.onLongPress({ latitude: p.lat, longitude: p.lng });
+    };
+    let hold: ReturnType<typeof setTimeout> | undefined;
+    let from: maplibregl.Point | null = null;
+    const letGo = () => { clearTimeout(hold); from = null; };
+    m.on('touchstart', (e) => {
+      letGo();
+      if (e.points.length !== 1 || (e.originalEvent.target as Element)?.closest?.('.maplibregl-marker')) return;
+      from = e.point;
+      hold = setTimeout(() => press(e.lngLat), 600);
+    });
+    m.on('touchmove', (e) => { if (!from || e.points.length !== 1 || e.point.dist(from) > 10) letGo(); });
+    m.on('touchend', letGo);
+    m.on('touchcancel', letGo);
+    m.on('contextmenu', (e) => press(e.lngLat));
     m.on('moveend', () => {
       const c = m.getCenter();
       cb.current.onMoveEnd({ latitude: c.lat, longitude: c.lng });
     });
     map.current = m;
-    return () => { m.remove(); map.current = null; ready.current = false; };
+    return () => { letGo(); m.remove(); map.current = null; ready.current = false; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   function placeUser(u: { latitude: number; longitude: number }) {
@@ -97,12 +130,13 @@ function MapLibreMap({ initialCenter, user, masjids, isVisited, onSelect, onLong
     if (!map.current || !ready.current) return;
     markers.current.forEach((mk) => mk.remove());
     markers.current = masjids.map((mj) => {
-      const el = dot(isVisited(mj.id) ? theme.gold : theme.green, 22);
+      const el = pin(isVisited(mj.id));
       el.title = mj.name;
       el.addEventListener('click', (ev) => { ev.stopPropagation(); cb.current.onSelect(mj); });
-      return new maplibregl.Marker({ element: el })
-        .setLngLat([mj.longitude, mj.latitude])
-        .addTo(map.current!);
+      const mk = new maplibregl.Marker({ element: el }).setLngLat([mj.longitude, mj.latitude]).addTo(map.current!);
+      // After addTo: MapLibre puts its own "Map marker" label on the element.
+      el.setAttribute('aria-label', `${mj.name}, ${line(isVisited(mj.id) ? T.collected : T.notCollected)}`);
+      return mk;
     });
   }
 

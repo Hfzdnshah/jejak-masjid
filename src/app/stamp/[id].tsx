@@ -1,7 +1,8 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef } from 'react';
-import { AccessibilityInfo, Animated, Easing, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, ActivityIndicator, Animated, Easing, Image, StyleSheet, Text, View } from 'react-native';
 
+import { Tap } from '@/components/Tap';
 import { Stamp } from '@/components/Stamp';
 import { Bi, fmt, T, tr } from '@/lib/i18n';
 import { SLOTS, stampDesign } from '@/lib/stampDesign';
@@ -35,9 +36,29 @@ export default function StampReveal() {
     });
   }, [scale, opacity]);
 
+  // After a refresh the saved visits take a moment to load; only then is it really missing.
+  const [waited, setWaited] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setWaited(true), 1500);
+    return () => clearTimeout(t);
+  }, []);
+  const leave = () => (router.canGoBack() ? router.back() : router.replace('/'));
+
   if (!visit) {
-    router.back();
-    return null;
+    return (
+      <View style={styles.container}>
+        {waited ? (
+          <>
+            <Bi t={T.stampMissing} center style={styles.sub} />
+            <Tap style={[styles.button, { flex: 0, marginTop: 20, paddingHorizontal: 28 }]} onPress={() => router.replace('/passport')}>
+              <Bi t={T.viewPassport} center style={styles.buttonText} />
+            </Tap>
+          </>
+        ) : (
+          <ActivityIndicator color={theme.green} />
+        )}
+      </View>
+    );
   }
 
   // First visit to this masjid, or a new special edition of its stamp?
@@ -72,18 +93,18 @@ export default function StampReveal() {
 
       {visit.photoUri && (
         <View style={styles.photoRow}>
-          <Image source={{ uri: visit.photoUri }} style={styles.photo} />
+          <Image alt="" source={{ uri: visit.photoUri }} style={styles.photo} />
           <Bi t={T.photoOnWall} style={styles.note} containerStyle={{ flex: 1 }} />
         </View>
       )}
 
       <View style={styles.buttons}>
-        <Pressable style={[styles.button, styles.soft]} onPress={() => router.replace('/passport')}>
+        <Tap style={[styles.button, styles.soft]} onPress={() => router.replace('/passport')}>
           <Bi t={T.viewPassport} center style={[styles.buttonText, { color: theme.green }]} />
-        </Pressable>
-        <Pressable style={styles.button} onPress={() => router.back()}>
+        </Tap>
+        <Tap style={styles.button} onPress={leave}>
           <Bi t={T.done} center style={styles.buttonText} />
-        </Pressable>
+        </Tap>
       </View>
     </View>
   );
@@ -91,17 +112,17 @@ export default function StampReveal() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: theme.bg, alignItems: 'center', justifyContent: 'center', padding: 24 },
-  title: { fontSize: 28, fontWeight: '800', color: theme.text },
+  title: { fontSize: 28, fontWeight: '700', color: theme.text },
   sub: { color: theme.muted, marginTop: 4, fontSize: 15 },
   stamp: { marginVertical: 28 },
   nth: { color: theme.green, fontWeight: '700', marginTop: 6 },
-  xpBadge: { color: theme.gold, fontWeight: '800', fontSize: 18, marginTop: 6 },
-  edition: { color: theme.gold, fontWeight: '800', fontSize: 15 },
+  xpBadge: { color: theme.goldText, fontWeight: '700', fontSize: 18, marginTop: 6 },
+  edition: { color: theme.goldText, fontWeight: '700', fontSize: 15 },
   note: { color: theme.muted, fontSize: 14, lineHeight: 20 },
-  photoRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 20, alignSelf: 'stretch', backgroundColor: theme.card, borderRadius: 14, padding: 10, borderWidth: 1, borderColor: theme.border },
+  photoRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 20, alignSelf: 'stretch' },
   photo: { width: 52, height: 52, borderRadius: 10 },
   buttons: { flexDirection: 'row', gap: 10, marginTop: 24, alignSelf: 'stretch' },
-  button: { flex: 1, backgroundColor: theme.green, borderRadius: 14, paddingVertical: 14, alignItems: 'center' },
+  button: { flex: 1, backgroundColor: theme.green, borderRadius: 12, minHeight: 48, justifyContent: 'center', alignItems: 'center' },
   soft: { backgroundColor: theme.greenLight },
-  buttonText: { color: 'white', fontWeight: '800' },
+  buttonText: { color: 'white', fontWeight: '700' },
 });

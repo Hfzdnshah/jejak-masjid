@@ -1,12 +1,13 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
+import { Tap } from '@/components/Tap';
 import { PostCard } from '@/components/PostCard';
 import { useAuth } from '@/lib/auth';
 import { fetchFeed, fetchLeaderboard, fetchMyReactions } from '@/lib/cloud';
 import type { LeaderboardMetric, LeaderRow, Post } from '@/lib/cloud';
-import { Bi, T, tr } from '@/lib/i18n';
+import { Bi, fmt, T, tr } from '@/lib/i18n';
 import type { Pair } from '@/lib/i18n';
 import { openPostMenu } from '@/lib/postActions';
 import { theme } from '@/lib/store';
@@ -50,9 +51,9 @@ export default function KomunitiScreen() {
   if (!session || !profile) {
     return (
       <Empty title={T.seeOthers} text={T.seeOthersMsg}>
-        <Pressable style={styles.cta} onPress={() => router.push('/login')}>
+        <Tap style={styles.cta} onPress={() => router.push('/login')}>
           <Bi t={T.signIn} center style={styles.ctaText} />
-        </Pressable>
+        </Tap>
       </Empty>
     );
   }
@@ -79,9 +80,9 @@ export default function KomunitiScreen() {
           <Leaderboard meUsername={profile.username} />
           <View style={styles.toggle}>
             {(['all', 'following'] as const).map((s) => (
-              <Pressable key={s} style={[styles.seg, scope === s && styles.segOn]} onPress={() => setScope(s)}>
+              <Tap key={s} style={[styles.seg, scope === s && styles.segOn]} accessibilityState={{ selected: scope === s }} onPress={() => setScope(s)}>
                 <Bi t={s === 'all' ? T.all : T.following} center style={[styles.segText, scope === s && { color: 'white' }]} />
-              </Pressable>
+              </Tap>
             ))}
           </View>
         </View>
@@ -89,9 +90,11 @@ export default function KomunitiScreen() {
       ListEmptyComponent={
         loading ? <ActivityIndicator style={{ marginTop: 40 }} color={theme.green} /> :
         <Empty
-          title={error ? T.error : scope === 'following' ? T.noFollowing : T.noPosts}
+          title={error ? T.community : scope === 'following' ? T.noFollowing : T.noPosts}
           text={error ?? (scope === 'following' ? T.noFollowingMsg : T.noPostsMsg)}
-        />
+        >
+          {error && <Tap style={styles.cta} onPress={() => load()}><Bi t={T.tryAgain} center style={styles.ctaText} /></Tap>}
+        </Empty>
       }
       refreshControl={<RefreshControl refreshing={loading && posts.length > 0} onRefresh={() => load()} tintColor={theme.green} />}
       onEndReached={() => { if (!loading && !end && posts.length) load(true); }}
@@ -112,47 +115,66 @@ function Leaderboard({ meUsername }: { meUsername?: string }) {
   const [metric, setMetric] = useState<LeaderboardMetric>('masjids');
   const [rows, setRows] = useState<LeaderRow[]>([]);
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [tries, setTries] = useState(0);
+  const [all, setAll] = useState(false);
 
   useEffect(() => {
     let alive = true;
     setBusy(true);
+    setFailed(false);
     fetchLeaderboard(metric)
       .then((r) => { if (alive) setRows(r); })
-      .catch(() => { if (alive) setRows([]); })
+      .catch(() => { if (alive) { setRows([]); setFailed(true); } })
       .finally(() => { if (alive) setBusy(false); });
     return () => { alive = false; };
-  }, [metric]);
+  }, [metric, tries]);
 
   const valueOf = (r: LeaderRow) =>
     metric === 'streak' ? r.longest_streak : metric === 'countries' ? r.countries_count : r.masjid_count;
+
+  // The top three, plus you: the photos below are what people came for.
+  const ten = rows.slice(0, 10);
+  const top = all ? ten : ten.filter((r, i) => i < 3 || (!!meUsername && r.username === meUsername));
 
   return (
     <View style={styles.lb}>
       <Bi t={T.leaderboard} style={styles.lbTitle} />
       <View style={styles.lbTabs}>
         {LB_TABS.map((t) => (
-          <Pressable key={t.id} style={[styles.lbTab, metric === t.id && styles.lbTabOn]} onPress={() => setMetric(t.id)}>
-            <Bi t={t.label} center style={[styles.lbTabText, metric === t.id && { color: 'white' }]} />
-          </Pressable>
+          <Tap key={t.id} style={[styles.lbTab, metric === t.id && styles.lbTabOn]} accessibilityState={{ selected: metric === t.id }} hitSlop={6} onPress={() => setMetric(t.id)}>
+            <Bi t={t.label} center style={[styles.lbTabText, metric === t.id && styles.lbTabTextOn]} />
+          </Tap>
         ))}
       </View>
       {busy && rows.length === 0 ? (
         <ActivityIndicator style={{ marginVertical: 16 }} color={theme.green} />
+      ) : failed ? (
+        <Tap style={styles.lbMore} onPress={() => setTries((n) => n + 1)}>
+          <Bi t={T.loadError} style={{ color: theme.text }} />
+          <Bi t={T.tryAgain} style={styles.lbMoreText} />
+        </Tap>
       ) : rows.length === 0 ? (
         <Bi t={T.lbEmpty} center style={styles.lbEmpty} />
       ) : (
-        rows.slice(0, 10).map((r, i) => {
+        top.map((r) => {
+          const i = rows.indexOf(r);
           const me = meUsername && r.username === meUsername;
           return (
             <View key={r.username} style={[styles.lbRow, me && styles.lbRowMe]}>
               <Text style={styles.lbPos}>{i + 1}</Text>
-              <Text style={[styles.lbName, me && { fontWeight: '800', color: theme.green }]} numberOfLines={1}>
-                {r.display_name || `@${r.username}`}{me ? ` · ${tr(T.lbYou)}` : ''}
+              <Text style={[styles.lbName, me && { fontWeight: '700', color: theme.green }]} numberOfLines={1}>
+                {r.display_name || `@${r.username}`}{me ? ` (${tr(T.lbYou).toLowerCase()})` : ''}
               </Text>
               <Text style={styles.lbValue}>{valueOf(r)}</Text>
             </View>
           );
         })
+      )}
+      {rows.length > 3 && (
+        <Tap style={styles.lbMore} onPress={() => setAll((x) => !x)}>
+          <Bi t={all ? T.showLess : fmt(T.showAll, { n: Math.min(rows.length, 10) })} style={styles.lbMoreText} />
+        </Tap>
       )}
     </View>
   );
@@ -169,25 +191,28 @@ function Empty({ title, text, children }: { title: Pair; text: Pair; children?: 
 }
 
 const styles = StyleSheet.create({
-  lb: { margin: 12, marginBottom: 0, backgroundColor: theme.card, borderRadius: 14, padding: 14, borderWidth: 1, borderColor: theme.border },
-  lbTitle: { fontSize: 16, fontWeight: '800', color: theme.text, marginBottom: 10 },
-  lbTabs: { flexDirection: 'row', gap: 6, marginBottom: 6 },
-  lbTab: { flex: 1, paddingVertical: 7, borderRadius: 9, backgroundColor: theme.greenLight, alignItems: 'center' },
-  lbTabOn: { backgroundColor: theme.green },
-  lbTabText: { color: theme.green, fontWeight: '700', fontSize: 12 },
+  lb: { paddingHorizontal: 16, paddingTop: 8 },
+  lbTitle: { fontSize: 18, fontWeight: '700', color: theme.text, marginBottom: 10 },
+  lbTabs: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 18, marginBottom: 8 },
+  lbTab: { paddingVertical: 6, borderBottomWidth: 2, borderBottomColor: 'transparent' },
+  lbTabOn: { borderBottomColor: theme.green },
+  lbTabText: { color: theme.muted, fontSize: 14 },
+  lbTabTextOn: { color: theme.green, fontWeight: '700' },
+  lbMore: { minHeight: 44, justifyContent: 'center' },
+  lbMoreText: { color: theme.green, fontWeight: '700' },
   lbEmpty: { color: theme.muted, textAlign: 'center', marginVertical: 14, lineHeight: 18 },
   lbRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8, borderTopWidth: 1, borderTopColor: theme.border },
-  lbRowMe: { backgroundColor: theme.greenLight, borderRadius: 8, marginTop: 2, paddingHorizontal: 6 },
-  lbPos: { width: 26, fontWeight: '800', color: theme.gold, fontSize: 14 },
+  lbRowMe: { backgroundColor: theme.greenLight, marginHorizontal: -16, paddingHorizontal: 16 },
+  lbPos: { width: 26, fontWeight: '700', color: theme.goldText, fontSize: 14, fontVariant: ['tabular-nums'] },
   lbName: { flex: 1, color: theme.text, fontSize: 14 },
-  lbValue: { fontWeight: '800', color: theme.text, fontSize: 15 },
-  toggle: { flexDirection: 'row', margin: 12, backgroundColor: theme.greenLight, borderRadius: 12, padding: 4 },
+  lbValue: { fontWeight: '700', color: theme.text, fontSize: 15 },
+  toggle: { flexDirection: 'row', margin: 16, backgroundColor: theme.greenLight, borderRadius: 12, padding: 4 },
   seg: { flex: 1, paddingVertical: 9, borderRadius: 9, alignItems: 'center' },
   segOn: { backgroundColor: theme.green },
   segText: { fontWeight: '700', color: theme.green },
   empty: { alignItems: 'center', padding: 32, backgroundColor: theme.bg, flexGrow: 1 },
-  emptyTitle: { fontSize: 18, fontWeight: '800', color: theme.text, textAlign: 'center' },
+  emptyTitle: { fontSize: 18, fontWeight: '700', color: theme.text, textAlign: 'center' },
   emptyText: { color: theme.muted, textAlign: 'center', marginTop: 6, lineHeight: 20 },
-  cta: { marginTop: 18, backgroundColor: theme.green, borderRadius: 12, paddingVertical: 12, paddingHorizontal: 24 },
-  ctaText: { color: 'white', fontWeight: '800' },
+  cta: { marginTop: 18, minHeight: 48, justifyContent: 'center', backgroundColor: theme.green, borderRadius: 12, paddingHorizontal: 24 },
+  ctaText: { color: 'white', fontWeight: '700' },
 });

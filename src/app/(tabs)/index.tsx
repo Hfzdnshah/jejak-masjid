@@ -4,13 +4,16 @@ import {
   ActivityIndicator,
   Linking,
   Platform,
-  Pressable,
-  ScrollView,
+    ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { Tap } from '@/components/Tap';
+import { EmptyStamp } from '@/components/EmptyStamp';
+import { Icon } from '@/components/Icon';
+import { Stamp } from '@/components/Stamp';
 import { MasjidMap } from '@/components/MasjidMap';
 import type { LatLng } from '@/components/MasjidMap';
 import { NearbyRadar } from '@/components/NearbyRadar';
@@ -81,6 +84,10 @@ export default function MapScreen() {
     });
   }, [masjids, query, filter, isVisited]);
 
+  const lastHere = selected
+    ? visits.filter((v) => v.masjidId === selected.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]
+    : undefined;
+
   const openDirections = (m: Masjid) => {
     const label = encodeURIComponent(m.name);
     const url =
@@ -108,16 +115,20 @@ export default function MapScreen() {
 
       <View style={[styles.overlay, { top: insets.top + 8 }]} pointerEvents="box-none">
         {/* Next prayer; tap to see all of today's times */}
-        <Pressable style={styles.banner} onPress={() => setShowTimes((x) => !x)}>
+        <Tap style={styles.banner} accessibilityState={{ expanded: showTimes }} onPress={() => setShowTimes((x) => !x)}>
           <View style={styles.row}>
             <View>
               <Bi t={T.next} style={styles.bannerLabel} msStyle={{ marginBottom: 2 }} />
               <Text style={styles.bannerPrayer}>
-                {nextPrayer.name} · {formatTime(nextPrayer.time)}
+                {nextPrayer.name} {formatTime(nextPrayer.time)}
               </Text>
             </View>
-            <Bi t={showTimes ? T.close : T.todayTimes} style={[styles.bannerLabel, { textAlign: 'right' }]} />
+            <View style={styles.more}>
+              <Bi t={showTimes ? T.close : T.todayTimes} style={styles.bannerLabel} />
+              <Icon name={showTimes ? 'up' : 'down'} size={14} color={theme.onGreen} />
+            </View>
           </View>
+          {!location && <Bi t={T.klTimes} style={[styles.bannerLabel, { marginTop: 4 }]} />}
           {showTimes && (
             <View style={styles.times}>
               {today.map((t) => (
@@ -128,54 +139,37 @@ export default function MapScreen() {
               ))}
             </View>
           )}
-        </Pressable>
-
-        {visits.length > 0 && (
-          <View style={[styles.row, { justifyContent: 'flex-start', gap: 8, marginTop: 8 }]}>
-            <View style={styles.gamePill}>
-              <Bi t={fmt(T.levelN, { n: stats.level })} style={styles.gamePillText} />
-              <Text style={styles.gamePillDot}>·</Text>
-              <Bi t={stats.rank.name} style={styles.gamePillSub} />
+          {visits.length > 0 && (
+            <View style={styles.progress}>
+              <Bi t={[`${stats.rank.name[0]}, ${fmt(T.levelN, { n: stats.level })[0].toLowerCase()}`, `${stats.rank.name[1]}, ${fmt(T.levelN, { n: stats.level })[1].toLowerCase()}`]} style={styles.progressText} />
+              {streaks.daily > 0 && <Bi t={fmt(T.streakDays, { n: streaks.daily })} style={styles.progressText} />}
             </View>
-            {streaks.daily > 0 && (
-              <View style={styles.gamePill}>
-                <Bi t={fmt(T.streakDays, { n: streaks.daily })} style={styles.gamePillText} />
-              </View>
-            )}
-          </View>
-        )}
+          )}
+        </Tap>
 
         <View style={[styles.row, { gap: 8, marginTop: 8 }]}>
           <TextInput
             style={styles.search}
             placeholder={line(T.searchMasjid)}
+            accessibilityLabel={line(T.searchMasjid)}
             placeholderTextColor={theme.muted}
             value={query}
             onChangeText={setQuery}
             clearButtonMode="while-editing"
             returnKeyType="search"
           />
-          <Pressable style={styles.qibla} onPress={() => router.push('/qibla')}>
-            <Bi t={['🧭 Qibla', 'Kiblat']} style={styles.qiblaText} center />
-          </Pressable>
+          <Tap style={styles.qibla} onPress={() => router.push('/qibla')}>
+            <Icon name="compass" color={theme.green} />
+            <Bi t={T.qibla} style={styles.qiblaText} />
+          </Tap>
         </View>
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingVertical: 8 }}>
           {FILTERS.map((f) => (
-            <Pressable key={f.id} onPress={() => setFilter(f.id)} style={[styles.filter, filter === f.id && styles.filterOn]}>
+            <Tap key={f.id} onPress={() => setFilter(f.id)} accessibilityState={{ selected: filter === f.id }} hitSlop={{ top: 4, bottom: 4 }} style={[styles.filter, filter === f.id && styles.filterOn]}>
               <Bi t={f.label} center style={[styles.filterText, filter === f.id && { color: 'white' }]} msStyle={{ fontSize: 10 }} />
-            </Pressable>
+            </Tap>
           ))}
-          <Pressable
-            style={styles.filter}
-            onPress={() => refreshMasjids({ latitude: region.latitude, longitude: region.longitude })}
-          >
-            {loadingMasjids ? (
-              <ActivityIndicator color={theme.green} size="small" />
-            ) : (
-              <Bi t={['↻ ' + T.searchHere[0], T.searchHere[1]]} center style={[styles.filterText, { color: theme.green }]} msStyle={{ fontSize: 10 }} />
-            )}
-          </Pressable>
         </ScrollView>
 
         <NearbyRadar
@@ -183,36 +177,50 @@ export default function MapScreen() {
           masjids={masjids}
           isVisited={isVisited}
           onPick={(m) => setSelected(m)}
-          style={{ marginTop: 2 }}
-        />
+        >
+          <Tap
+            style={[styles.filter, styles.searchHere]}
+            hitSlop={{ top: 4, bottom: 4 }}
+            disabled={loadingMasjids}
+            onPress={() => refreshMasjids({ latitude: region.latitude, longitude: region.longitude })}
+          >
+            {loadingMasjids ? <ActivityIndicator color={theme.green} size="small" /> : <Icon name="refresh" size={16} color={theme.green} />}
+            <Bi t={T.searchHere} style={[styles.filterText, { color: theme.green }]} />
+          </Tap>
+        </NearbyRadar>
       </View>
 
       {!selected && !error && (
         <View style={[styles.hint, { bottom: 16 }]} pointerEvents="none">
-          <Bi t={T.missingHint} center style={styles.hintText} />
+          <Bi t={shown.length === 0 && masjids.length > 0 && !loadingMasjids ? T.noMatch : T.missingHint} center style={styles.hintText} />
         </View>
       )}
 
       {error && !selected && (
         <View style={[styles.card, { bottom: 16 }]}>
-          <Bi t={T.loadFailed} style={styles.muted} />
+          <Bi t={T.loadFailed} style={{ color: theme.text }} />
         </View>
       )}
 
       {selected && (
         <View style={[styles.card, { bottom: 16 }]}>
-          <View style={styles.row}>
-            <Pressable style={{ flex: 1 }} onPress={() => router.push({ pathname: '/masjid/[id]', params: { id: selected.id } })}>
-              <Text style={styles.name} numberOfLines={2}>
-                {selected.name} ›
+          <Tap style={styles.place} onPress={() => router.push({ pathname: '/masjid/[id]', params: { id: selected.id } })}>
+            {/* Their own stamp once collected; an empty space until then */}
+            {lastHere ? (
+              <Stamp masjidId={selected.id} name={selected.name} prayer={lastHere.prayer} at={lastHere.createdAt} size={72} />
+            ) : (
+              <EmptyStamp size={72} />
+            )}
+            <View style={{ flex: 1 }}>
+              <Text style={styles.name} numberOfLines={2}>{selected.name}</Text>
+              <Text style={styles.muted}>
+                {selected.kind === 'surau' ? 'Surau' : 'Masjid'}
+                {location ? `, ${distanceKm(location, selected).toFixed(1)} km` : ''}
               </Text>
-            </Pressable>
-            {isVisited(selected.id) && <Bi t={['✓ ' + T.collected[0], T.collected[1]]} style={styles.stamp} />}
-          </View>
-          <Text style={styles.muted}>
-            {selected.kind === 'surau' ? 'Surau' : 'Masjid'}
-            {location ? ` · ${distanceKm(location, selected).toFixed(1)} km` : ''}
-          </Text>
+              <Bi t={lastHere ? T.collected : T.notCollected} style={lastHere ? styles.stamp : styles.muted} />
+            </View>
+            <Icon name="right" color={theme.muted} />
+          </Tap>
 
           {tagsFor(selected.id).length > 0 && (
             <View style={styles.tags}>
@@ -225,10 +233,10 @@ export default function MapScreen() {
           )}
 
           <View style={[styles.row, { marginTop: 12, gap: 8 }]}>
-            <Pressable style={[styles.button, styles.buttonGhost]} onPress={() => openDirections(selected)}>
+            <Tap style={[styles.button, styles.buttonGhost]} onPress={() => openDirections(selected)}>
               <Bi t={T.navigate} center style={[styles.buttonText, { color: theme.green }]} />
-            </Pressable>
-            <Pressable
+            </Tap>
+            <Tap
               style={styles.button}
               onPress={() =>
                 router.push({
@@ -243,7 +251,7 @@ export default function MapScreen() {
               }
             >
               <Bi t={T.checkIn} center style={styles.buttonText} />
-            </Pressable>
+            </Tap>
           </View>
         </View>
       )}
@@ -255,31 +263,27 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   overlay: { position: 'absolute', left: 16, right: 16 },
   banner: { backgroundColor: theme.green, borderRadius: 14, paddingVertical: 10, paddingHorizontal: 16 },
-  bannerLabel: { color: '#CFE6DB', fontSize: 12 },
+  bannerLabel: { color: theme.onGreen, fontSize: 12 },
   bannerPrayer: { color: 'white', fontSize: 18, fontWeight: '700' },
   times: { marginTop: 10, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.2)', paddingTop: 6 },
   timeRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 3 },
-  timeName: { color: '#CFE6DB', fontSize: 15 },
-  timeNext: { color: theme.gold, fontWeight: '800' },
+  timeName: { color: theme.onGreen, fontSize: 15 },
+  timeNext: { color: 'white', fontWeight: '700' },
+  more: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  progress: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, marginTop: 8, paddingTop: 7, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.2)' },
+  progressText: { color: 'white', fontSize: 13 },
   search: {
-    flex: 1, backgroundColor: theme.card, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10,
+    flex: 1, minWidth: 0, backgroundColor: theme.card, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10,
     fontSize: 16, color: theme.text, shadowColor: '#000', shadowOpacity: 0.1, shadowRadius: 6, elevation: 3,
   },
-  qibla: { backgroundColor: theme.card, borderRadius: 12, paddingHorizontal: 12, justifyContent: 'center',
+  qibla: { backgroundColor: theme.card, borderRadius: 12, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', alignSelf: 'stretch', gap: 6,
     shadowColor: '#000', shadowOpacity: 0.1, shadowRadius: 6, elevation: 3 },
   qiblaText: { color: theme.green, fontWeight: '700' },
-  filter: { backgroundColor: theme.card, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 7, minHeight: 32, justifyContent: 'center',
+  filter: { backgroundColor: theme.card, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 7, minHeight: 36, justifyContent: 'center',
     shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 4, elevation: 2 },
+  searchHere: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36 },
   filterOn: { backgroundColor: theme.green },
   filterText: { color: theme.text, fontSize: 13, fontWeight: '600' },
-  gamePill: {
-    flexDirection: 'row', alignItems: 'center', gap: 6,
-    backgroundColor: theme.gold, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 6,
-    shadowColor: '#000', shadowOpacity: 0.1, shadowRadius: 4, elevation: 2,
-  },
-  gamePillText: { color: 'white', fontWeight: '800', fontSize: 13 },
-  gamePillDot: { color: 'rgba(255,255,255,0.7)', fontWeight: '800' },
-  gamePillSub: { color: 'white', fontWeight: '600', fontSize: 13 },
   card: {
     position: 'absolute',
     left: 16,
@@ -293,14 +297,15 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   hint: {
-    position: 'absolute', alignSelf: 'center', left: 24, right: 24,
+    position: 'absolute', left: 16, right: 64, // clear of the zoom buttons
     backgroundColor: 'rgba(255,255,255,0.94)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12,
   },
-  hintText: { color: theme.muted, fontSize: 12 },
+  hintText: { color: theme.muted, fontSize: 13 },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  name: { fontSize: 17, fontWeight: '700', color: theme.text, flex: 1, marginRight: 8 },
-  stamp: { color: theme.gold, fontWeight: '700' },
-  muted: { color: theme.muted, marginTop: 4 },
+  place: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  name: { fontSize: 17, fontWeight: '700', color: theme.text },
+  stamp: { color: theme.goldText, fontWeight: '700', marginTop: 2 },
+  muted: { color: theme.muted, marginTop: 2 },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 },
   tagBox: { backgroundColor: theme.greenLight, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 },
   tag: { color: theme.green, fontSize: 12, fontWeight: '600' },

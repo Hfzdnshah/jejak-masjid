@@ -2,10 +2,12 @@ import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Image,
-  Pressable,
-  ScrollView,
+  KeyboardAvoidingView,
+  Platform,
+    ScrollView,
   StyleSheet,
   Switch,
   Text,
@@ -13,6 +15,8 @@ import {
   View,
 } from 'react-native';
 
+import { Icon } from '@/components/Icon';
+import { Tap } from '@/components/Tap';
 import { useAuth } from '@/lib/auth';
 import { formatDistance, haversine } from '@/lib/geo';
 import { Bi, fmt, line, lines, T, tagPair, useLang } from '@/lib/i18n';
@@ -46,12 +50,14 @@ export default function CheckInScreen() {
   }>();
   const { addVisit, location } = useStore();
   const { session, profile } = useAuth();
+  const insets = useSafeAreaInsets();
   const signedIn = Boolean(session && profile);
   const [share, setShare] = useState(true);
 
   // Proximity gate: you must be at the masjid (within 150 m) to claim its stamp.
   const CLAIM_RADIUS_M = 150;
   const [here, setHere] = useState<{ latitude: number; longitude: number } | null>(location);
+  const [locating, setLocating] = useState(true);
   const [override, setOverride] = useState(false); // testing: bypass the gate
   const taps = useRef(0);
   useEffect(() => {
@@ -63,6 +69,7 @@ export default function CheckInScreen() {
       } catch {
         // Keep the store's last known location, or none.
       }
+      if (alive) setLocating(false);
     })();
     return () => { alive = false; };
   }, []);
@@ -159,7 +166,8 @@ export default function CheckInScreen() {
   };
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={{ padding: 20, paddingBottom: 48 }}>
+    <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={64}>
+    <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 32 }} keyboardShouldPersistTaps="handled">
       <Text style={styles.title}>{name}</Text>
 
       {hasTarget && (
@@ -169,13 +177,13 @@ export default function CheckInScreen() {
           </View>
         ) : here == null ? (
           <View style={styles.proxWait}>
-            <Bi t={T.checkingLocation} style={styles.proxWaitText} />
+            <Bi t={locating ? T.checkingLocation : T.noLocationClaim} style={styles.proxWaitText} />
           </View>
         ) : tooFar ? (
-          <Pressable style={styles.proxFar} onPress={nudgeOverride}>
+          <Tap style={styles.proxFar} onPress={nudgeOverride}>
             <Bi t={fmt(T.tooFar, { d: formatDistance(distance!) })} style={styles.proxFarText} />
             <Bi t={T.getWithin} style={styles.proxFarSub} containerStyle={{ marginTop: 2 }} />
-          </Pressable>
+          </Tap>
         ) : (
           <View style={styles.proxOk}>
             <Bi t={T.hereClaim} style={styles.proxOkText} />
@@ -187,52 +195,54 @@ export default function CheckInScreen() {
       <Bi t={T.photoHelp} style={styles.help} />
       {photoUri ? (
         <View>
-          <Image source={{ uri: photoUri }} style={styles.photo} />
+          <Image alt={line(fmt(T.photoOf, { m: name }))} source={{ uri: photoUri }} style={styles.photo} />
           <View style={styles.photoRow}>
-            <Pressable style={styles.photoBtn} onPress={takePhoto}>
+            <Tap style={styles.photoBtn} onPress={takePhoto}>
               <Bi t={T.retake} center style={styles.photoBtnText} />
-            </Pressable>
-            <Pressable style={styles.photoBtn} onPress={pickPhoto}>
+            </Tap>
+            <Tap style={styles.photoBtn} onPress={pickPhoto}>
               <Bi t={T.chooseAnother} center style={styles.photoBtnText} />
-            </Pressable>
+            </Tap>
           </View>
         </View>
       ) : (
         <View style={styles.photoRow}>
-          <Pressable style={[styles.photoEmpty, { flex: 2 }]} onPress={takePhoto}>
-            <Text style={styles.photoEmptyIcon}>📷</Text>
+          <Tap style={[styles.photoEmpty, { flex: 2 }]} onPress={takePhoto}>
+            <Icon name="camera" size={32} color={theme.green} />
             <Bi t={T.takePhoto} center style={styles.photoEmptyText} />
-          </Pressable>
-          <Pressable style={[styles.photoEmpty, { flex: 1 }]} onPress={pickPhoto}>
-            <Text style={styles.photoEmptyIcon}>🖼️</Text>
+          </Tap>
+          <Tap style={[styles.photoEmpty, { flex: 1 }]} onPress={pickPhoto}>
+            <Icon name="photo" size={32} color={theme.green} />
             <Bi t={T.gallery} center style={styles.photoEmptyText} />
-          </Pressable>
+          </Tap>
         </View>
       )}
 
       <Bi t={T.prayer} style={styles.label} />
       <View style={styles.chips}>
         {PRAYERS.map((p) => (
-          <Pressable
+          <Tap
             key={p}
             onPress={() => setPrayer(p)}
+            accessibilityState={{ selected: prayer === p }}
             style={[styles.chip, prayer === p && styles.chipOn]}
           >
             <Text style={[styles.chipText, prayer === p && styles.chipTextOn]}>{p}</Text>
-          </Pressable>
+          </Tap>
         ))}
       </View>
 
       <Bi t={T.whatLike} style={styles.label} />
       <View style={styles.chips}>
         {TAGS.map((t) => (
-          <Pressable
+          <Tap
             key={t}
             onPress={() => toggleTag(t)}
+            accessibilityState={{ selected: tags.includes(t) }}
             style={[styles.chip, tags.includes(t) && styles.chipOn]}
           >
             <Bi t={tagPair(t)} style={[styles.chipText, tags.includes(t) && styles.chipTextOn]} msStyle={{ fontSize: 11 }} />
-          </Pressable>
+          </Tap>
         ))}
       </View>
 
@@ -240,6 +250,7 @@ export default function CheckInScreen() {
       <TextInput
         style={styles.input}
         placeholder={line(T.captionPh)}
+        accessibilityLabel={line(T.caption)}
         placeholderTextColor={theme.muted}
         value={note}
         onChangeText={setNote}
@@ -253,38 +264,42 @@ export default function CheckInScreen() {
             <Bi t={T.shareTitle} style={styles.shareTitle} />
             <Bi t={T.shareSub} style={styles.shareSub} containerStyle={{ marginTop: 4 }} />
           </View>
-          <Switch value={share} onValueChange={setShare} trackColor={{ true: theme.green }} />
+          <Switch accessibilityLabel={line(T.shareTitle)} value={share} onValueChange={setShare} trackColor={{ true: theme.green }} />
         </View>
       ) : (
-        <Pressable style={styles.shareRow} onPress={() => router.push('/login')}>
+        <Tap style={styles.shareRow} onPress={() => router.push('/login')}>
           <Bi t={T.wallOnly} style={[styles.shareSub, { flex: 1 }]} containerStyle={{ flex: 1 }} />
-          <Text style={{ color: theme.green, fontWeight: '800' }}>›</Text>
-        </Pressable>
+          <Icon name="right" color={theme.green} />
+        </Tap>
       )}
 
-      <Pressable
-        style={[styles.save, (saving || !photoUri || tooFar) && { opacity: 0.45 }]}
+    </ScrollView>
+    {/* Always in reach: the form above is longer than a phone screen */}
+    <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 12) }]}>
+      <Tap
+        style={[styles.save, (saving || !photoUri || tooFar) && styles.saveOff]}
         onPress={save}
         disabled={saving || !photoUri || tooFar}
       >
         <Bi
           center
-          style={styles.saveText}
+          style={[styles.saveText, (saving || !photoUri || tooFar) && { color: theme.muted }]}
           t={saving ? T.saving : tooFar ? T.tooFarBtn : !photoUri ? T.photoFirst : share && signedIn ? T.claimShare : T.claimWall}
         />
-      </Pressable>
-    </ScrollView>
+      </Tap>
+    </View>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: theme.bg },
-  title: { fontSize: 22, fontWeight: '800', color: theme.text },
-  proxFar: { marginTop: 14, backgroundColor: '#FBEEE6', borderRadius: 12, padding: 12, borderWidth: 1, borderColor: '#E7B58F' },
-  proxFarText: { color: '#A3461B', fontWeight: '800' },
+  title: { fontSize: 22, fontWeight: '700', color: theme.text },
+  proxFar: { marginTop: 14, backgroundColor: '#FBEEE6', borderRadius: 12, padding: 12 },
+  proxFarText: { color: '#A3461B', fontWeight: '700' },
   proxFarSub: { color: '#A3461B', fontSize: 13, lineHeight: 18 },
-  proxOk: { marginTop: 14, backgroundColor: theme.greenLight, borderRadius: 12, padding: 12, borderWidth: 1, borderColor: theme.green },
-  proxOkText: { color: theme.green, fontWeight: '800' },
+  proxOk: { marginTop: 14, backgroundColor: theme.greenLight, borderRadius: 12, padding: 12 },
+  proxOkText: { color: theme.green, fontWeight: '700' },
   proxWait: { marginTop: 14, backgroundColor: theme.card, borderRadius: 12, padding: 12, borderWidth: 1, borderColor: theme.border },
   proxWaitText: { color: theme.muted, fontWeight: '600' },
   label: { marginTop: 22, marginBottom: 8, fontWeight: '700', color: theme.text },
@@ -294,21 +309,21 @@ const styles = StyleSheet.create({
     borderColor: theme.border,
     backgroundColor: theme.card,
     borderRadius: 20,
-    paddingVertical: 7,
-    paddingHorizontal: 12,
+    minHeight: 40,
+    justifyContent: 'center',
+    paddingHorizontal: 14,
   },
   chipOn: { backgroundColor: theme.green, borderColor: theme.green },
   chipText: { color: theme.text },
   chipTextOn: { color: 'white', fontWeight: '600' },
-  shareRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 20, backgroundColor: theme.card, borderRadius: 14, padding: 14, borderWidth: 1, borderColor: theme.border },
-  shareTitle: { fontWeight: '800', color: theme.text },
+  shareRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 20, paddingTop: 16, borderTopWidth: 1, borderTopColor: theme.border },
+  shareTitle: { fontWeight: '700', color: theme.text },
   shareSub: { color: theme.muted, fontSize: 13, marginTop: 2, lineHeight: 18 },
   help: { color: theme.muted, marginBottom: 10, lineHeight: 20 },
   photo: { width: '100%', aspectRatio: 1, borderRadius: 14 }, // preview stays square; the saved photo keeps its shape
   photoRow: { flexDirection: 'row', gap: 8, marginTop: 8 },
-  photoBtn: { flex: 1, backgroundColor: theme.greenLight, borderRadius: 12, paddingVertical: 10, alignItems: 'center' },
+  photoBtn: { flex: 1, backgroundColor: theme.greenLight, borderRadius: 12, minHeight: 44, justifyContent: 'center', alignItems: 'center' },
   photoBtnText: { color: theme.green, fontWeight: '700' },
-  photoEmptyIcon: { fontSize: 28 },
   photoEmptyText: { color: theme.green, fontWeight: '700', marginTop: 4 },
   photoEmpty: {
     height: 140,
@@ -330,12 +345,13 @@ const styles = StyleSheet.create({
     color: theme.text,
     textAlignVertical: 'top',
   },
+  footer: { paddingHorizontal: 20, paddingTop: 12, backgroundColor: theme.bg, borderTopWidth: 1, borderTopColor: theme.border },
+  saveOff: { backgroundColor: theme.border },
   save: {
-    marginTop: 28,
     backgroundColor: theme.green,
     borderRadius: 14,
     paddingVertical: 16,
     alignItems: 'center',
   },
-  saveText: { color: 'white', fontSize: 17, fontWeight: '800' },
+  saveText: { color: 'white', fontSize: 17, fontWeight: '700' },
 });

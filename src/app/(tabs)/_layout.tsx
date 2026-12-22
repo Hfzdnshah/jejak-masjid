@@ -1,16 +1,15 @@
 import { Tabs } from 'expo-router';
-import { Text } from 'react-native';
 import type { ColorValue } from 'react-native';
 
+import { Icon } from '@/components/Icon';
+import type { IconName } from '@/components/Icon';
 import { Bi, T } from '@/lib/i18n';
 import type { Pair } from '@/lib/i18n';
 import { theme } from '@/lib/store';
 
-function Icon({ emoji, focused }: { emoji: string; focused: boolean }) {
-  return <Text style={{ fontSize: 20, opacity: focused ? 1 : 0.5 }}>{emoji}</Text>;
-}
+const icon = (name: IconName) => ({ color }: { color: ColorValue }) => <Icon name={name} size={24} color={color} />;
 
-// Tab label in the app's bilingual style: English, Malay in small italics below.
+// Tab label in the language the user picked.
 const label = (t: Pair) => ({ color }: { color: ColorValue }) => (
   <Bi t={t} center style={{ fontSize: 11, fontWeight: '600', color }} />
 );
@@ -20,14 +19,18 @@ export default function TabsLayout() {
     <Tabs
       screenOptions={{
         tabBarActiveTintColor: theme.green,
+        tabBarInactiveTintColor: theme.muted,
+        tabBarStyle: { backgroundColor: theme.card, borderTopColor: theme.border },
         headerTintColor: theme.green,
+        headerStyle: { backgroundColor: theme.bg },
+        headerShadowVisible: false,
       }}
     >
-      <Tabs.Screen name="index" options={{ headerShown: false, tabBarLabel: label(T.map), tabBarIcon: ({ focused }) => <Icon emoji="🕌" focused={focused} /> }} />
-      <Tabs.Screen name="explore" options={{ headerShown: false, tabBarLabel: label(T.explore), tabBarIcon: ({ focused }) => <Icon emoji="✦" focused={focused} /> }} />
-      <Tabs.Screen name="komuniti" options={{ title: T.community[0], headerTitle: () => <Header t={T.community} />, tabBarLabel: label(T.community), tabBarIcon: ({ focused }) => <Icon emoji="👥" focused={focused} /> }} />
-      <Tabs.Screen name="wall" options={{ title: T.wall[0], headerTitle: () => <Header t={T.wall} />, tabBarLabel: label(T.wall), tabBarIcon: ({ focused }) => <Icon emoji="🖼️" focused={focused} /> }} />
-      <Tabs.Screen name="passport" options={{ title: T.passport[0], headerTitle: () => <Header t={T.passport} />, tabBarLabel: label(T.passport), tabBarIcon: ({ focused }) => <Icon emoji="📖" focused={focused} /> }} />
+      <Tabs.Screen name="index" options={{ headerShown: false, tabBarLabel: label(T.map), tabBarIcon: icon('masjid') }} />
+      <Tabs.Screen name="explore" options={{ headerShown: false, tabBarLabel: label(T.explore), tabBarIcon: icon('explore') }} />
+      <Tabs.Screen name="komuniti" options={{ title: T.community[0], headerTitle: () => <Header t={T.community} />, tabBarLabel: label(T.community), tabBarIcon: icon('people') }} />
+      <Tabs.Screen name="wall" options={{ title: T.wall[0], headerTitle: () => <Header t={T.wall} />, tabBarLabel: label(T.wall), tabBarIcon: icon('photo') }} />
+      <Tabs.Screen name="passport" options={{ title: T.passport[0], headerTitle: () => <Header t={T.passport} />, tabBarLabel: label(T.passport), tabBarIcon: icon('passport') }} />
     </Tabs>
   );
 }

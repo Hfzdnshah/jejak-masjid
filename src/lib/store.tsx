@@ -191,4 +191,8 @@ export const theme = {
   card: '#FFFFFF',
   border: '#E6E2D8',
   night: '#0E1729',
+  goldText: '#7D5F00', // gold for text on paper: the plain gold is too pale to read
+  danger: '#B3261E',
+  onGreen: '#CFE6DB', // quiet text on green
+  slot: '#CFC9BA', // empty stamp outlines
 };

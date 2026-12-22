@@ -1,7 +1,8 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
+import { Tap } from '@/components/Tap';
 import { Bi, T } from '@/lib/i18n';
 import { theme } from '@/lib/store';
 import { supabase } from '@/lib/supabase';
@@ -34,9 +35,9 @@ export default function AuthCallback() {
       {failed ? (
         <>
           <Bi t={T.linkExpired} center style={styles.text} />
-          <Pressable style={styles.button} onPress={() => router.replace('/login')}>
+          <Tap style={styles.button} onPress={() => router.replace('/login')}>
             <Bi t={T.signIn} center style={styles.buttonText} />
-          </Pressable>
+          </Tap>
         </>
       ) : (
         <>
@@ -52,5 +53,5 @@ const styles = StyleSheet.create({
   container: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, backgroundColor: theme.bg },
   text: { fontSize: 16, color: theme.text, lineHeight: 22 },
   button: { marginTop: 20, backgroundColor: theme.green, borderRadius: 12, paddingVertical: 12, paddingHorizontal: 24 },
-  buttonText: { color: 'white', fontWeight: '800' },
+  buttonText: { color: 'white', fontWeight: '700' },
 });

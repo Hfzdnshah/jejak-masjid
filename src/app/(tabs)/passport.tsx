@@ -1,7 +1,10 @@
 import { router } from 'expo-router';
-import { useMemo } from 'react';
-import { FlatList, Pressable, ScrollView, Share, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useMemo, useState } from 'react';
+import { FlatList, ScrollView, Share, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
+import { Tap } from '@/components/Tap';
+import { EmptyStamp } from '@/components/EmptyStamp';
+import { Icon } from '@/components/Icon';
 import { Stamp } from '@/components/Stamp';
 import { countriesOf, flag } from '@/lib/countries';
 import { isRamadanSeason } from '@/lib/ramadan';
@@ -14,10 +17,13 @@ import { statsFromVisits } from '@/lib/xp';
 import { streaksFromVisits } from '@/lib/streaks';
 import type { Visit } from '@/lib/types';
 
+const FIRST = 9; // stamps shown before "Show all"
+
 export default function PassportScreen() {
+  const [showAll, setShowAll] = useState(false);
   const { visits } = useStore();
   const { width } = useWindowDimensions();
-  const stampSize = Math.floor((width - 32 - 20) / 3);
+  const stampSize = Math.min(150, Math.floor((width - 32 - 20) / 3));
 
   // One stamp per masjid: the latest visit's, so its colour shows when you were last there.
   // The masjid page keeps every stamp from every visit.
@@ -47,115 +53,90 @@ export default function PassportScreen() {
   const g = useMemo(() => statsFromVisits(visits), [visits]);
   const streaks = useMemo(() => streaksFromVisits(visits), [visits]);
   const toNext: Pair | null = g.nextRank
-    ? [`${g.span - g.into} XP to ${g.nextRank.name[0]}`, `${g.span - g.into} XP ke ${g.nextRank.name[1]}`]
+    ? [`${(g.span - g.into).toLocaleString('en-MY')} XP to ${g.nextRank.name[0]}`, `${(g.span - g.into).toLocaleString('en-MY')} XP ke ${g.nextRank.name[1]}`]
     : null;
 
   // Share card is about places and travel, not prayer counts, to avoid showing off.
   const share = () =>
     Share.share({
       message: tr(fmt(T.shareMsgGlobal, { n: stamps.length, c: countries.length })),
-    });
+    }).catch(() => {}); // closing the share sheet is not an error
 
   return (
     <FlatList
       style={{ backgroundColor: theme.bg }}
       contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
-      data={stamps}
+      data={showAll ? stamps : stamps.slice(0, FIRST)}
       keyExtractor={(v) => v.masjidId}
       numColumns={3}
       columnWrapperStyle={{ gap: 10 }}
       ListHeaderComponent={
         <View>
-          <View style={styles.stats}>
-            <Stat value={stamps.length} label={T.masjids} />
-            <Stat value={countries.length} label={T.countries} />
-            <Stat value={jumaat} label={T.fridays} />
+          <View style={styles.cover}>
+            {stamps.length > 0 && (
+              <>
+                <View style={styles.coverTop}>
+                  <Bi t={g.rank.name} style={styles.rankName} />
+                  <Text style={styles.rankXp}>{g.xp.toLocaleString('en-MY')} XP</Text>
+                </View>
+                <View style={styles.xpBar}>
+                  <View style={[styles.xpFill, { width: `${g.span ? Math.min(100, (g.into / g.span) * 100) : 100}%` }]} />
+                </View>
+                <View style={styles.coverTop}>
+                  <Bi t={fmt(T.levelN, { n: g.level })} style={styles.coverText} />
+                  <Bi t={toNext ?? T.topRank} style={styles.coverText} />
+                </View>
+              </>
+            )}
+            <View style={[styles.stats, stamps.length > 0 && styles.statsRule]}>
+              <Stat value={stamps.length} label={T.masjids} />
+              <Stat value={countries.length} label={T.countries} />
+              <Stat value={jumaat} label={T.fridays} />
+            </View>
           </View>
 
           {stamps.length > 0 && (
-            <View style={styles.rankCard}>
-              <View style={styles.rankTop}>
-                <Bi t={g.rank.name} style={styles.rankName} />
-                <Text style={styles.rankXp}>{g.xp.toLocaleString()} XP</Text>
-              </View>
-              <Bi t={fmt(T.levelN, { n: g.level })} style={styles.rankLevel} />
-              <View style={styles.xpBar}>
-                <View style={[styles.xpFill, { width: `${g.span ? Math.min(100, (g.into / g.span) * 100) : 100}%` }]} />
-              </View>
-              <Bi t={toNext ?? T.topRank} style={styles.rankNext} />
-              <View style={styles.streakRow}>
-                <Streak value={streaks.daily} label={T.dayStreak} />
-                <Streak value={streaks.jumaat} label={T.jumaatStreak} />
-                <Streak value={streaks.subuh} label={T.subuhStreak} />
-              </View>
+            <View style={styles.streaks}>
+              <Streak value={streaks.daily} label={T.dayStreak} />
+              <Streak value={streaks.jumaat} label={T.jumaatStreak} />
+              <Streak value={streaks.subuh} label={T.subuhStreak} />
             </View>
           )}
 
           {isRamadanSeason() && (
-          <Pressable style={styles.ramadanButton} onPress={() => router.push('/ramadan')}>
-            <Bi t={['🌙 ' + T.ramadanMode[0], T.ramadanMode[1]]} style={styles.ramadanText} />
-            <Bi t={terawih > 0 ? fmt(T.terawihCount, { n: terawih }) : T.trackTerawih} style={styles.ramadanSub} containerStyle={{ marginTop: 4 }} />
-          </Pressable>
+            <Tap style={styles.ramadanButton} onPress={() => router.push('/ramadan')}>
+              <Icon name="moon" size={24} color={theme.gold} />
+              <View style={{ flex: 1 }}>
+                <Bi t={T.ramadanMode} style={styles.ramadanText} />
+                <Bi t={terawih > 0 ? fmt(T.terawihCount, { n: terawih }) : T.trackTerawih} style={styles.ramadanSub} />
+              </View>
+              <Icon name="right" color={theme.gold} />
+            </Tap>
           )}
-
-          <Bi t={[`${T.badges[0]} · ${earned}/${badges.length}`, T.badges[1]]} style={styles.section} />
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
-            {badges.map((b) => {
-              const done = b.progress >= b.goal;
-              return (
-                <View key={b.id} style={[styles.badge, done && styles.badgeOn]}>
-                  <Text style={[styles.badgeIcon, !done && { opacity: 0.35 }]}>{done ? '🏅' : '🔒'}</Text>
-                  <Bi t={b.title} style={[styles.badgeTitle, done && { color: 'white' }]} />
-                  <Bi t={b.hint} style={[styles.badgeHint, done && { color: '#FFF4CF' }]} containerStyle={{ marginTop: 4 }} />
-                  {!done && (
-                    <View style={styles.bar}>
-                      <View style={[styles.barFill, { width: `${(b.progress / b.goal) * 100}%` }]} />
-                    </View>
-                  )}
-                </View>
-              );
-            })}
-          </ScrollView>
-
-          <Bi t={T.countries} style={styles.section} />
-          {countries.length ? (
-            <View style={styles.states}>
-              {countries.map((c) => (
-                <Text key={c.code} style={[styles.state, styles.stateOn]}>{flag(c.code)} {c.name}</Text>
-              ))}
-            </View>
-          ) : (
-            <Bi t={T.noCountries} style={styles.empty} />
-          )}
-
-          {inMalaysia && <Bi t={T.malaysiaStates} style={styles.section} />}
-          {inMalaysia && <View style={styles.states}>
-            {STATES.map((s) => {
-              const on = statesVisited.has(s);
-              return (
-                <Text key={s} style={[styles.state, on && styles.stateOn]}>
-                  {on ? '✓ ' : ''}
-                  {s}
-                </Text>
-              );
-            })}
-          </View>}
 
           <View style={styles.sectionRow}>
             <Bi t={T.myStamps} style={styles.section} />
             {stamps.length > 0 && (
-              <Pressable onPress={share}>
-                <Bi t={T.share} style={styles.shareText} />
-              </Pressable>
+              <Tap onPress={share} hitSlop={12}>
+                <Bi t={T.share} style={styles.link} />
+              </Tap>
             )}
           </View>
         </View>
       }
       ListEmptyComponent={
-        <Bi t={T.noStamps} center style={styles.empty} />
+        <View>
+          <View style={styles.blankRow}>
+            {[0, 1, 2].map((i) => <EmptyStamp key={i} size={stampSize} />)}
+          </View>
+          <Bi t={T.noStamps} style={styles.empty} />
+          <Tap style={styles.cta} onPress={() => router.navigate('/')}>
+            <Bi t={T.findNearby} center style={styles.ctaText} />
+          </Tap>
+        </View>
       }
       renderItem={({ item }) => (
-        <Pressable
+        <Tap
           style={styles.stampCard}
           onPress={() => router.push({ pathname: '/masjid/[id]', params: { id: item.masjidId } })}
         >
@@ -171,89 +152,116 @@ export default function PassportScreen() {
             {item.masjidName}
           </Text>
           {visitCount(item.masjidId) > 1 && <Text style={styles.stampDate}>×{visitCount(item.masjidId)}</Text>}
-        </Pressable>
+        </Tap>
       )}
+      ListFooterComponent={
+        <View>
+          {stamps.length > FIRST && (
+            <Tap style={styles.showAll} onPress={() => setShowAll((x) => !x)}>
+              <Bi t={showAll ? T.showLess : fmt(T.showAll, { n: stamps.length })} center style={styles.link} />
+            </Tap>
+          )}
+
+          <Bi t={[`${T.badges[0]}, ${earned} of ${badges.length}`, `${T.badges[1]}, ${earned} daripada ${badges.length}`]} style={styles.section} />
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16 }} contentContainerStyle={{ gap: 14, paddingHorizontal: 16 }}>
+            {/* Earned first, then the ones closest to done */}
+            {[...badges].sort((x, y) => y.progress / y.goal - x.progress / x.goal).map((b) => {
+              const done = b.progress >= b.goal;
+              return (
+                <View key={b.id} style={styles.badge}>
+                  <View style={[styles.seal, done && styles.sealOn]}>
+                    {done ? <Icon name="check" size={28} color={theme.night} /> : <Text style={styles.sealText}>{b.progress}/{b.goal}</Text>}
+                  </View>
+                  <Bi t={b.title} center style={styles.badgeTitle} />
+                  <Bi t={b.hint} center style={styles.badgeHint} />
+                </View>
+              );
+            })}
+          </ScrollView>
+
+          <Bi t={T.countries} style={styles.section} />
+          {countries.length ? (
+            <View style={styles.places}>
+              {countries.map((c) => (
+                <Text key={c.code} style={[styles.place, styles.placeOn]}>{flag(c.code)} {c.name}</Text>
+              ))}
+            </View>
+          ) : (
+            <Bi t={T.noCountries} style={styles.empty} />
+          )}
+
+          {inMalaysia && <Bi t={T.malaysiaStates} style={styles.section} />}
+          {inMalaysia && <View style={styles.places}>
+            {STATES.map((s) => {
+              const on = statesVisited.has(s);
+              return (
+                <Text key={s} style={[styles.place, on && styles.placeOn]}>
+                  {on ? '✓ ' : ''}
+                  {s}
+                </Text>
+              );
+            })}
+          </View>}
+        </View>
+      }
     />
   );
 }
 
 function Stat({ value, label }: { value: number; label: Pair }) {
   return (
-    <View style={styles.stat}>
+    <View style={{ flex: 1 }}>
       <Text style={styles.statValue}>{value}</Text>
-      <Bi t={label} center style={styles.statLabel} />
+      <Bi t={label} style={styles.coverText} />
     </View>
   );
 }
 
 function Streak({ value, label }: { value: number; label: Pair }) {
-  const on = value > 0;
   return (
-    <View style={styles.streak}>
-      <Text style={[styles.streakValue, !on && { color: theme.muted }]}>{on ? `🔥 ${value}` : '–'}</Text>
-      <Bi t={label} center style={styles.streakLabel} />
+    <View style={{ flex: 1 }}>
+      <Text style={[styles.streakValue, !value && { color: theme.muted }]}>{value}</Text>
+      <Bi t={label} style={styles.streakLabel} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  // One green panel, like the cover of a passport
+  cover: { backgroundColor: theme.green, borderRadius: 14, padding: 16 },
+  coverTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 12 },
+  coverText: { color: theme.onGreen, fontSize: 13 },
+  rankName: { fontSize: 24, fontWeight: '700', color: 'white' },
+  rankXp: { fontSize: 15, fontWeight: '700', color: 'white', fontVariant: ['tabular-nums'] },
+  xpBar: { height: 6, backgroundColor: 'rgba(255,255,255,0.2)', borderRadius: 3, marginTop: 12, marginBottom: 8, overflow: 'hidden' },
+  xpFill: { height: 6, backgroundColor: theme.gold },
   stats: { flexDirection: 'row', gap: 10 },
-  stat: {
-    flex: 1,
-    backgroundColor: theme.green,
-    borderRadius: 14,
-    paddingVertical: 14,
-    alignItems: 'center',
-  },
-  statValue: { color: 'white', fontSize: 26, fontWeight: '800' },
-  statLabel: { color: '#CFE6DB', marginTop: 2 },
-  rankCard: { marginTop: 12, backgroundColor: theme.card, borderRadius: 14, padding: 16, borderWidth: 1, borderColor: theme.border },
-  rankTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  rankName: { fontSize: 20, fontWeight: '800', color: theme.text },
-  rankXp: { fontSize: 15, fontWeight: '800', color: theme.gold },
-  rankLevel: { color: theme.muted, fontWeight: '600', marginTop: 2 },
-  xpBar: { height: 10, backgroundColor: theme.greenLight, borderRadius: 6, marginTop: 12, overflow: 'hidden' },
-  xpFill: { height: 10, backgroundColor: theme.gold },
-  rankNext: { color: theme.muted, fontSize: 13, marginTop: 8 },
-  streakRow: { flexDirection: 'row', gap: 10, marginTop: 14 },
-  streak: { flex: 1, backgroundColor: theme.bg, borderRadius: 10, paddingVertical: 10, alignItems: 'center', borderWidth: 1, borderColor: theme.border },
-  streakValue: { fontSize: 17, fontWeight: '800', color: theme.text },
-  streakLabel: { color: theme.muted, fontSize: 11, marginTop: 2 },
-  ramadanButton: {
-    marginTop: 12,
-    backgroundColor: theme.night,
-    borderRadius: 14,
-    padding: 14,
-  },
-  ramadanText: { color: theme.gold, fontWeight: '800', fontSize: 16 },
+  statsRule: { marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.2)' },
+  statValue: { color: 'white', fontSize: 24, fontWeight: '700' },
+  streaks: { flexDirection: 'row', gap: 10, paddingHorizontal: 16, paddingTop: 14 },
+  streakValue: { fontSize: 18, fontWeight: '700', color: theme.text },
+  streakLabel: { color: theme.muted, fontSize: 13 },
+  ramadanButton: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 18, backgroundColor: theme.night, borderRadius: 14, padding: 14 },
+  ramadanText: { color: 'white', fontWeight: '700', fontSize: 16 },
   ramadanSub: { color: '#B9C4D6', marginTop: 2 },
-  section: { fontSize: 17, fontWeight: '800', color: theme.text, marginTop: 22, marginBottom: 10 },
-  sectionRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' },
-  shareText: { color: theme.green, fontWeight: '700', marginBottom: 10 },
-  states: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  state: {
-    fontSize: 12,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
-    backgroundColor: theme.card,
-    borderWidth: 1,
-    borderColor: theme.border,
-    color: theme.muted,
-    overflow: 'hidden',
-  },
-  stateOn: { backgroundColor: theme.gold, borderColor: theme.gold, color: 'white', fontWeight: '700' },
-  badge: { width: 140, backgroundColor: theme.card, borderRadius: 14, padding: 12, borderWidth: 1, borderColor: theme.border },
-  badgeOn: { backgroundColor: theme.gold, borderColor: theme.gold },
-  badgeIcon: { fontSize: 26 },
-  badgeTitle: { fontWeight: '800', color: theme.text, marginTop: 6 },
+  section: { fontSize: 18, fontWeight: '700', color: theme.text, marginTop: 28, marginBottom: 12 },
+  sectionRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
+  link: { color: theme.green, fontWeight: '700' },
+  showAll: { minHeight: 44, justifyContent: 'center' },
+  places: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  place: { fontSize: 13, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, color: theme.muted, backgroundColor: 'transparent', borderWidth: 1, borderColor: theme.border, overflow: 'hidden' },
+  placeOn: { backgroundColor: theme.greenLight, borderColor: theme.greenLight, color: theme.green, fontWeight: '700' },
+  badge: { width: 112, alignItems: 'center' },
+  seal: { width: 72, height: 72, borderRadius: 36, borderWidth: 2, borderStyle: 'dashed', borderColor: theme.slot, alignItems: 'center', justifyContent: 'center' },
+  sealOn: { backgroundColor: theme.gold, borderStyle: 'solid', borderColor: theme.gold },
+  sealText: { color: theme.muted, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  badgeTitle: { fontWeight: '700', color: theme.text, marginTop: 8 },
   badgeHint: { fontSize: 12, color: theme.muted, marginTop: 2, lineHeight: 16 },
-  bar: { height: 5, backgroundColor: theme.greenLight, borderRadius: 3, marginTop: 8, overflow: 'hidden' },
-  barFill: { height: 5, backgroundColor: theme.green },
-  empty: { color: theme.muted, textAlign: 'center', marginTop: 24, lineHeight: 20 },
+  blankRow: { flexDirection: 'row', gap: 10 },
+  empty: { color: theme.muted, marginTop: 12, lineHeight: 20 },
+  cta: { marginTop: 16, minHeight: 48, justifyContent: 'center', backgroundColor: theme.green, borderRadius: 12 },
+  ctaText: { color: 'white', fontWeight: '700', fontSize: 16 },
   stampCard: { flex: 1 / 3, alignItems: 'center', marginBottom: 14 },
-  stampImage: { width: '100%', aspectRatio: 1, borderRadius: 8 },
-  stampPlaceholder: { backgroundColor: theme.greenLight, alignItems: 'center', justifyContent: 'center' },
   stampName: { fontSize: 12, fontWeight: '700', color: theme.text, marginTop: 6, textAlign: 'center' },
-  stampDate: { fontSize: 11, color: theme.muted, marginTop: 2 },
+  stampDate: { fontSize: 12, color: theme.muted, marginTop: 2 },
 });
